@@ -19,6 +19,7 @@ class Empleado extends Model
         'foto',
         'comision_base',
         'fecha_ingreso',
+        'activo',
     ];
 
     protected function casts(): array
@@ -26,6 +27,7 @@ class Empleado extends Model
         return [
             'comision_base' => 'decimal:2',
             'fecha_ingreso' => 'date',
+            'activo' => 'boolean',
         ];
     }
 

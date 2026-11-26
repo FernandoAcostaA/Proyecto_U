@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Empleado;
-use App\Models\Producto;
-use App\Models\Proveedor;
 use App\Models\Servicio;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\Sanctum\Sanctum;
@@ -61,7 +59,7 @@ class SyncAgendaTest extends TestCase
     {
         $empleado = Empleado::create([
             'nombre' => 'Barbero Reemplazo',
-            'telefono' => '901111111',
+            'telefono' => '78111111',
             'comision_base' => 35,
             'fecha_ingreso' => now()->subYear()->toDateString(),
         ]);
@@ -71,37 +69,5 @@ class SyncAgendaTest extends TestCase
         ])->assertOk()
             ->assertJsonCount(1, 'data.empleados')
             ->assertJsonPath('data.empleados.0.id', $empleado->id);
-    }
-
-    public function test_servicio_sincroniza_productos(): void
-    {
-        $proveedor = Proveedor::create([
-            'nombre' => 'Proveedor Agenda',
-            'telefono' => '900333222',
-        ]);
-
-        $producto = Producto::create([
-            'proveedor_id' => $proveedor->id,
-            'nombre' => 'Cera Agenda',
-            'stock_actual' => 12,
-            'stock_minimo' => 3,
-        ]);
-
-        $this->postJson('/api/v1/servicios/'.$this->servicio->id.'/productos', [
-            'productos' => [
-                [
-                    'producto_id' => $producto->id,
-                    'cantidad_usada' => 2,
-                ],
-            ],
-        ])->assertOk()
-            ->assertJsonCount(1, 'data.productos')
-            ->assertJsonPath('data.productos.0.id', $producto->id);
-
-        $this->assertDatabaseHas('servicio_producto', [
-            'servicio_id' => $this->servicio->id,
-            'producto_id' => $producto->id,
-            'cantidad_usada' => 2,
-        ]);
     }
 }

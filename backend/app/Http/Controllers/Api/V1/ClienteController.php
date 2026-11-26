@@ -20,10 +20,7 @@ class ClienteController extends Controller
     public function store(StoreClienteRequest $request): JsonResponse
     {
         $cliente = Cliente::create($request->safe()->except('consentimiento'));
-
-        if ($request->boolean('consentimiento')) {
-            $cliente->aceptarConsentimiento();
-        }
+        $cliente->aceptarConsentimiento();
 
         return (new ClienteResource($cliente))->response()->setStatusCode(201);
     }

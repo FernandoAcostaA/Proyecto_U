@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\V1\CitaResource;
+use App\Http\Resources\V1\CitaPublicaResource;
 use App\Models\Cita;
 use App\Models\Recordatorio;
 use App\Services\Citas\CitaService;
@@ -28,8 +28,8 @@ class PublicNotificacionController extends Controller
                 'respondido_en' => $notificacion->respondido_en?->toIso8601String(),
                 'puede_responder' => $this->puedeResponder($notificacion),
             ],
-            'cita' => new CitaResource(
-                $notificacion->cita->load(['cliente', 'empleado', 'servicio', 'tipoCorte'])
+            'cita' => new CitaPublicaResource(
+                $notificacion->cita->load(['empleado', 'servicio', 'tipoCorte'])
             ),
         ]);
     }
@@ -91,14 +91,14 @@ class PublicNotificacionController extends Controller
             'message' => $accion === Recordatorio::RESPUESTA_CONFIRMAR
                 ? 'Cita confirmada por el cliente.'
                 : 'Cita cancelada por el cliente.',
-            'data' => new CitaResource($cita->fresh(['cliente', 'empleado', 'servicio', 'tipoCorte'])),
+            'data' => new CitaPublicaResource($cita->fresh(['empleado', 'servicio', 'tipoCorte'])),
         ]);
     }
 
     protected function buscar(string $token): Recordatorio
     {
         return Recordatorio::where('respuesta_token', $token)
-            ->with(['cita.cliente', 'cita.empleado', 'cita.servicio', 'cita.tipoCorte'])
+            ->with(['cita.empleado', 'cita.servicio', 'cita.tipoCorte'])
             ->firstOrFail();
     }
 

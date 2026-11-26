@@ -5,9 +5,7 @@ namespace App\Services\Reportes;
 use App\Models\Cita;
 use App\Models\Cliente;
 use App\Models\Empleado;
-use App\Models\MovimientoStock;
 use App\Models\Pago;
-use App\Models\Producto;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -353,62 +351,6 @@ class ReporteService
     }
 
     /**
-     * Estado de inventario y movimiento de stock en el periodo.
-     */
-    public function stock(Carbon $desde, Carbon $hasta): array
-    {
-        $productos = Producto::query()->orderBy('stock_actual')->get();
-        $productoIds = $productos->pluck('id');
-
-        $movimientos = MovimientoStock::whereIn('producto_id', $productoIds)
-            ->whereBetween('created_at', [$desde, $hasta])
-            ->get()
-            ->groupBy('producto_id');
-
-        $entradas = MovimientoStock::whereIn('producto_id', $productoIds)
-            ->where('tipo', 'entrada')
-            ->whereBetween('created_at', [$desde, $hasta])
-            ->sum('cantidad');
-
-        $salidas = MovimientoStock::whereIn('producto_id', $productoIds)
-            ->where('tipo', 'salida')
-            ->whereBetween('created_at', [$desde, $hasta])
-            ->sum('cantidad');
-
-        $detalle = $productos->map(function (Producto $producto) use ($movimientos) {
-            $grupo = $movimientos->get($producto->id, collect());
-
-            return [
-                'producto_id' => $producto->id,
-                'producto' => $producto->nombre,
-                'stock_actual' => (int) $producto->stock_actual,
-                'stock_minimo' => (int) $producto->stock_minimo,
-                'estado' => $this->estadoStock($producto->stock_actual, $producto->stock_minimo),
-                'salidas_periodo' => $grupo
-                    ->where('tipo', 'salida')
-                    ->sum('cantidad'),
-            ];
-        });
-
-        return [
-            'tipo' => 'stock',
-            'desde' => $desde->toDateString(),
-            'hasta' => $hasta->toDateString(),
-            'resumen' => [
-                'productos' => $productos->count(),
-                'unidades_totales' => (int) $productos->sum('stock_actual'),
-                'sin_existencias' => $productos->where('stock_actual', 0)->count(),
-                'bajo_stock' => $productos->filter(
-                    fn (Producto $p) => $p->stock_actual <= $p->stock_minimo
-                )->count(),
-                'entradas_periodo' => (int) $entradas,
-                'salidas_periodo' => (int) $salidas,
-            ],
-            'detalle' => $detalle->values()->all(),
-        ];
-    }
-
-    /**
      * KPIs de un vistazo para el panel principal.
      */
     public function dashboard(Carbon $desde, Carbon $hasta): array
@@ -424,8 +366,6 @@ class ReporteService
             ->count();
 
         $nuevosClientes = Cliente::whereBetween('created_at', [$desde, $hasta])->count();
-
-        $bajoStock = Producto::whereColumn('stock_actual', '<=', 'stock_minimo')->count();
 
         return [
             'tipo' => 'dashboard',
@@ -448,9 +388,6 @@ class ReporteService
             ],
             'clientes' => [
                 'nuevos_periodo' => $nuevosClientes,
-            ],
-            'inventario' => [
-                'bajo_stock' => $bajoStock,
             ],
         ];
     }
@@ -500,14 +437,5 @@ class ReporteService
         }
 
         return $ocurrencias;
-    }
-
-    protected function estadoStock(int $stockActual, int $stockMinimo): string
-    {
-        return match (true) {
-            $stockActual <= 0 => 'sin_existencias',
-            $stockActual <= $stockMinimo => 'bajo_stock',
-            default => 'disponible',
-        };
     }
 }

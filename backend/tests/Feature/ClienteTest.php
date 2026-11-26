@@ -35,18 +35,21 @@ class ClienteTest extends TestCase
     {
         $response = $this->postJson('/api/v1/clientes', [
             'nombre' => 'Cliente Test',
-            'telefono' => '900003111',
+            'telefono' => '78003111',
             'email' => 'cliente-test@test.com',
+            'consentimiento' => true,
         ]);
 
         $response->assertCreated()
-            ->assertJsonPath('data.nombre', 'Cliente Test');
+            ->assertJsonPath('data.nombre', 'Cliente Test')
+            ->assertJsonPath('data.consentimiento_aceptado', true)
+            ->assertJsonPath('data.consentimiento_version', '1.0');
 
         $clienteId = $response->json('data.id');
 
         $this->getJson('/api/v1/clientes/'.$clienteId)
             ->assertOk()
-            ->assertJsonPath('data.telefono', '900003111')
+            ->assertJsonPath('data.telefono', '78003111')
             ->assertJsonPath('data.email', 'cliente-test@test.com');
     }
 
@@ -54,8 +57,9 @@ class ClienteTest extends TestCase
     {
         $response = $this->postJson('/api/v1/clientes', [
             'nombre' => 'Cliente Original',
-            'telefono' => '900003222',
+            'telefono' => '78003222',
             'email' => 'cliente-original@test.com',
+            'consentimiento' => true,
         ]);
 
         $clienteId = $response->json('data.id');
@@ -75,8 +79,9 @@ class ClienteTest extends TestCase
     {
         $response = $this->postJson('/api/v1/clientes', [
             'nombre' => 'Cliente Eliminable',
-            'telefono' => '900003333',
+            'telefono' => '78003333',
             'email' => 'cliente-eliminable@test.com',
+            'consentimiento' => true,
         ]);
 
         $clienteId = $response->json('data.id');
@@ -92,14 +97,27 @@ class ClienteTest extends TestCase
     {
         $this->postJson('/api/v1/clientes', [
             'nombre' => 'Cliente Uno',
-            'telefono' => '900003444',
+            'telefono' => '78003444',
             'email' => 'cliente-uno@test.com',
+            'consentimiento' => true,
         ])->assertCreated();
 
         $this->postJson('/api/v1/clientes', [
             'nombre' => 'Cliente Duplicado',
-            'telefono' => '900003444',
+            'telefono' => '78003444',
             'email' => 'cliente-duplicado@test.com',
+            'consentimiento' => true,
         ])->assertStatus(422);
+    }
+
+    public function test_crear_cliente_sin_consentimiento_devuelve_422(): void
+    {
+        $this->postJson('/api/v1/clientes', [
+            'nombre' => 'Cliente Sin Consentimiento',
+            'telefono' => '78003555',
+            'email' => 'cliente-sin-consentimiento@test.com',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('consentimiento');
     }
 }

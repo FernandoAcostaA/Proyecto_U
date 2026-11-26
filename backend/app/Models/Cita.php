@@ -112,11 +112,6 @@ class Cita extends Model
         return $this->hasMany(Recordatorio::class);
     }
 
-    public function movimientosStock(): HasMany
-    {
-        return $this->hasMany(MovimientoStock::class);
-    }
-
     public function requireReminder(): bool
     {
         return in_array($this->estado, [

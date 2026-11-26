@@ -28,12 +28,21 @@ class DisponibilidadTest extends TestCase
             'fecha' => $fecha,
         ]);
 
-        $this->getJson('/api/v1/publico/disponibilidad?'.$query)
+        $response = $this->getJson('/api/v1/publico/disponibilidad?'.$query)
             ->assertOk()
             ->assertJsonPath('fecha', $fecha)
             ->assertJsonPath('servicio.id', $this->servicio->id)
             ->assertJsonPath('empleados_disponibles.0.empleado.id', $this->empleado->id)
             ->assertJsonPath('empleados_disponibles.0.horarios_libres.turnos.0', '08:00');
+
+        $empleado = $response->json('empleados_disponibles.0.empleado');
+        $servicio = $response->json('servicio');
+
+        foreach (['usuario_id', 'telefono', 'comision_base', 'fecha_ingreso'] as $campo) {
+            $this->assertArrayNotHasKey($campo, $empleado);
+        }
+
+        $this->assertArrayNotHasKey('porcentaje_comision', $servicio);
     }
 
     public function test_no_incluye_empleado_sin_horario(): void

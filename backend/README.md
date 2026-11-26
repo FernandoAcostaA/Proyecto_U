@@ -1,15 +1,17 @@
 # Blackhound — Backend API REST para Barbería
 
-Proyecto de grado. Backend en **Laravel 11** con **PostgreSQL 17** para la gestión integral de
-**Blackhound**, una barbería única: empleados, servicios, tipos de corte, clientes, productos,
-citas, comisiones, pagos, recordatorios, calificaciones y reservas públicas con verificación.
+Proyecto de grado. Backend en **Laravel 12** con **PostgreSQL 17** para la gestión integral de
+**Blackhound**, una barbería única: empleados, servicios, tipos de corte, clientes,
+citas, comisiones, pagos, notificaciones, QR de cobro, cierre de caja, calificaciones y reservas
+públicas con verificación.
 
 ## Tecnologías
 
-- Laravel 11 (PHP 8.2+)
+- Laravel 12 (PHP 8.2+)
 - PostgreSQL 17 (pivotes `pdo_pgsql`, `pgsql`)
 - Laravel Sanctum (tokens de API)
-- Colas `database` + `queue:work` para recordatorios
+- Colas `database` + `queue:work` para notificaciones
+- `bacon/bacon-qr-code` para generar los QR de cobro en SVG
 
 ## Requisitos
 
@@ -38,51 +40,92 @@ cp .env.example .env
 #   DB_USERNAME=glamstock
 #   DB_PASSWORD=glamstock_secret
 #   QUEUE_CONNECTION=database
+#   APP_TIMEZONE=America/La_Paz
 #   APP_LOCALE=es
+#   FRONTEND_URL=http://127.0.0.1:5173
+#   NOTIFICACION_CANAL_DEFAULT=email
+#   WHATSAPP_DRIVER=log          # cloud para WhatsApp Business API
+#   WHATSAPP_PHONE_NUMBER_ID=
+#   WHATSAPP_TOKEN=
+#   WHATSAPP_API_VERSION=v23.0
+#   WHATSAPP_DEFAULT_COUNTRY_CODE=591
+#   WHATSAPP_TEMPLATE_CONFIRMACION=   # plantilla aprobada (opcional)
+#   WHATSAPP_TEMPLATE_IDIOMA=es
+#   COMISION_BARBERO_PORCENTAJE=85
+#   QR_VIGENCIA_MINUTOS=15
 
 # 4. Clave de la aplicación, tablas y datos demo
 php artisan key:generate
 php artisan migrate --seed
 
-# 5. Enlazar el disco público (fotos de barberos e imágenes de tipos de corte)
+# 5. Enlazar el disco público (fotos e imágenes de servicios/tipos de corte)
 php artisan storage:link
 
 # 6. Arrancar el servidor de desarrollo
 php artisan serve            # http://127.0.0.1:8000
 
-# 7. Procesar la cola y el scheduler de recordatorios (en otras terminales)
+# 7. Procesar la cola y el scheduler de notificaciones (en otras terminales)
 php artisan queue:work
-php artisan schedule:work   # ejecuta reservas:expirar cada minuto
+php artisan schedule:work   # reservas:expirar y notificaciones:procesar cada minuto
 ```
 
 > El control de solapamiento de citas usa una restricción `EXCLUDE` con GIST. La migración habilita
 > automáticamente la extensión `btree_gist`.
 
-## Tests automáticos (PHPUnit)
+## Frontend (React)
 
-Los tests corren sobre PostgreSQL en el schema `testing` de la misma base de datos `glamstock`
-(la restricción `EXCLUDE`/GIST no existe en SQLite) y usan `DatabaseTransactions`, así que no
-borran ni alteran los datos del schema `public`.
+El frontend se encuentra en `D:\Proyecto de grado\frontend` y consume la API mediante el proxy local
+de Vite. Incluye catálogo público, reserva con verificación y confirmación por WhatsApp, login,
+panel administrativo, agenda, citas, clientes, gestión de empleados, perfil con foto del barbero,
+portal del cliente y página pública de confirmación de reserva. Los precios se muestran en
+bolivianos (`Bs`) y los celulares con prefijo `+591`.
 
 ```bash
-# 1. Crear el schema testing y su tabla de migraciones (una sola vez)
-psql -U glamstock -d glamstock -c "CREATE SCHEMA IF NOT EXISTS testing AUTHORIZATION glamstock;"
-psql -U glamstock -d glamstock -c "CREATE TABLE IF NOT EXISTS testing.migrations (id serial PRIMARY KEY, migration varchar(255) NOT NULL, batch integer NOT NULL);"
+cd "D:\Proyecto de grado\frontend"
+npm install
+npm run dev            # http://127.0.0.1:5173
+```
 
-# 2. Migrar el schema testing
+| Rol | Correo | Contraseña |
+| --- | --- | --- |
+| Administrador | `admin@blackhound.test` | `secret123` |
+| Barbero | `barbero@blackhound.test` | `secret123` |
+| Cliente | `cliente@blackhound.test` | `secret123` |
+
+## Tests automáticos (PHPUnit)
+
+Los tests corren sobre una base PostgreSQL dedicada `glamstock_test`
+(la restricción `EXCLUDE`/GIST no existe en SQLite) y usan `DatabaseTransactions`, así que no
+borran ni alteran la base de desarrollo `glamstock`.
+
+```bash
+# 1. Crear la base de pruebas (una sola vez, como superusuario)
+psql -U postgres -c "CREATE DATABASE glamstock_test OWNER glamstock;"
+
+# 2. Migrar la base de pruebas
 #    bash:
-DB_SEARCH_PATH='testing,public' php artisan migrate --force
+DB_DATABASE=glamstock_test DB_SEARCH_PATH=public php artisan migrate --force
 #    PowerShell:
-$env:DB_SEARCH_PATH = 'testing,public'; php artisan migrate --force
+$env:DB_DATABASE = 'glamstock_test'; $env:DB_SEARCH_PATH = 'public'; php artisan migrate --force
 
 # 3. Ejecutar los tests
 php artisan test
 ```
 
+Los tests usan la zona horaria `America/La_Paz`, teléfonos bolivianos de 8 dígitos y una base
+PostgreSQL dedicada. La suite completa debe pasar antes de cerrar cambios.
+
 ## Registro y autenticación
 
 El registro público crea un **cliente final** (rol `cliente`) junto con su ficha en `clientes`.
+El campo `consentimiento` es obligatorio y debe ser `true`; se guarda la fecha y la versión aceptada
+(`Cliente::CONSENTIMIENTO_VERSION`) en la ficha del cliente.
 Los usuarios `admin` y `trabajador` se crean desde el seeder o directamente en la base de datos.
+
+Los teléfonos se normalizan y almacenan como celulares bolivianos de 8 dígitos (`^[67]\d{7}$`).
+Acepta formatos como `+591 78138207`, `59178138207` o `78138207`; la API y el frontend los muestran
+como `+591 XXXXXXXX`. Un barbero con `empleados.activo = false` no puede iniciar sesión y sus tokens
+se revocan al desactivarlo.
 
 ```bash
 # Registrar un cliente (devuelve token)
@@ -92,7 +135,8 @@ POST /api/v1/auth/register
   "telefono": "71110001",
   "email": "ana@test.com",
   "password": "secret123",
-  "password_confirmation": "secret123"
+  "password_confirmation": "secret123",
+  "consentimiento": true
 }
 
 # Iniciar sesión (token + usuario)
@@ -124,16 +168,20 @@ Authorization: Bearer <token>
 | GET    | `/me`                             | Usuario autenticado (incluye `rol` y `rol_id`)       |
 | GET    | `/roles`                          | Lista de roles (solo admin)                          |
 | GET    | `/disponibilidad`                 | Empleados + turnos libres (`servicio_id`, `fecha`)   |
-| CRUD   | `/empleados`                      | Empleados (+ `servicios`, `horarios`, `foto`)        |
-| POST   | `/empleados/{id}/foto`            | Sube/reemplaza la foto del barbero (multipart)       |
-| DELETE | `/empleados/{id}/foto`            | Elimina la foto del barbero                          |
-| CRUD   | `/servicios`                      | Servicios (+ `empleados`, `productos`)               |
-| CRUD   | `/tipos-corte`                    | Catálogo de tipos de corte (+ `imagen`)              |
-| CRUD   | `/clientes`                       | Clientes                                             |
-| CRUD   | `/productos`                      | Productos                                            |
-| GET    | `/productos/stock-bajo`           | Productos con stock <= stock_minimo                  |
-| CRUD   | `/proveedores`                    | Proveedores                                          |
+| GET    | `/mi-perfil`                      | Perfil del barbero autenticado                       |
+| POST   | `/mi-perfil/foto`                 | Sube/reemplaza la foto propia (multipart)            |
+| DELETE | `/mi-perfil/foto`                 | Elimina la foto propia                               |
+| CRUD   | `/empleados`                      | Empleados (+ `servicios`, `horarios`, `foto`, `activo`) |
+| POST   | `/empleados/{id}/foto`            | Sube/reemplaza la foto del barbero (solo admin)      |
+| DELETE | `/empleados/{id}/foto`            | Elimina la foto del barbero (solo admin)             |
+| CRUD   | `/servicios`                      | Servicios (+ `descripcion`, `imagen`, `empleados`)   |
+| CRUD   | `/tipos-corte`                    | Catǭlogo de tipos de corte (+ `imagen`)              |
+| CRUD   | `/clientes`                       | Clientes (`consentimiento=true` obligatorio en alta) |
 | GET/POST/PATCH/DELETE | `/citas`            | Citas (`estado`, `completar`, `tipo_corte_id`)       |
+| GET    | `/agenda`                         | Agenda diaria/semanal (`fecha`, `desde`, `hasta`, `empleado_id`) |
+| PATCH  | `/citas/{cita}/reprogramar`       | Reprograma una cita validando disponibilidad          |
+| POST   | `/citas/{cita}/qr`                | Genera un QR de cobro para la cita                    |
+| GET    | `/qr-cobros/{qrCobro}/imagen`     | Devuelve la imagen SVG del QR                         |
 | GET/POST | `/pagos`                          | Pagos de citas (`GET`, `POST`, `GET/{pago}`, `PATCH /estado`) |
 | GET/POST | `/calificaciones`                | Calificaciones del panel (`cita_id`, `estrellas`, `comentario`) |
 | GET    | `/calificaciones/publica/{token}` | Datos de la cita para calificar (público)            |
@@ -145,15 +193,25 @@ Authorization: Bearer <token>
 | GET    | `/publico/disponibilidad`         | Turnos libres para reservar sin login (público)      |
 | POST   | `/publico/citas`                  | Reserva pública pendiente de verificación            |
 | GET    | `/publico/citas/confirmar/{token}`| Confirma la reserva mediante enlace (público)        |
+| GET    | `/publico/citas/notificacion/{token}` | Datos de la cita para confirmar/cancelar (público) |
+| POST   | `/publico/citas/notificacion/{token}/responder` | Responde confirmar/cancelar (público) |
+| GET    | `/publico/citas/notificacion/{token}/{accion}` | Enlace directo para confirmar/cancelar (público) |
+| POST   | `/publico/qr/{referencia}/confirmar` | Confirma el cobro simulado de un QR (público)     |
 | GET    | `/mis-citas`                      | Citas del cliente autenticado                        |
 | POST   | `/mis-citas/{cita}/cancelar`      | Cancela una cita propia (cliente autenticado)        |
+| PATCH  | `/mis-citas/{cita}/reprogramar`   | Reprograma una cita propia (cliente autenticado)     |
+| GET    | `/notificaciones`                 | Historial de notificaciones (solo admin)             |
+| GET    | `/notificaciones/{notificacion}`  | Detalle de una notificación (solo admin)             |
+| GET    | `/caja/resumen`                   | Resumen de caja del día (solo admin)                 |
+| GET/POST | `/caja/cierres`                 | Lista y crea cierres de caja diarios (solo admin)    |
+| GET    | `/caja/cierres/{cierre}`          | Detalle de un cierre de caja (solo admin)            |
 | GET    | `/reportes/ventas`                | Ventas imputadas y cobradas por día y método                   |
 | GET    | `/reportes/comisiones`            | Comisiones acumuladas por empleado (pendiente/pagado)          |
 | GET    | `/reportes/servicios-mas-solicitados` | Ranking de servicios con % e ingresos                     |
 | GET    | `/reportes/clientes-frecuentes`   | Clientes con más visitas, última visita y gasto acumulado      |
+| GET    | `/reportes/citas`                 | Citas, inasistencias, cancelaciones y ocupación por barbero    |
 | GET    | `/reportes/ocupacion`             | Horas ocupadas vs. capacidad de los turnos por empleado        |
-| GET    | `/reportes/stock`                 | Estado de inventario y movimientos del periodo                 |
-| GET    | `/reportes/dashboard`             | KPIs: citas, ventas, comisiones, clientes e inventario         |
+| GET    | `/reportes/dashboard`             | KPIs: citas, ventas, comisiones y clientes                     |
 
 ### Roles y permisos
 
@@ -162,13 +220,15 @@ mediante `usuarios.rol_id`. El middleware `role` restringe las rutas por rol.
 
 | Rol          | Acceso                                                                 |
 |--------------|------------------------------------------------------------------------|
-| `admin`      | Todo el sistema: gestión, reportes y catálogos                         |
-| `trabajador` | Lectura, agenda, clientes, citas, pagos y calificaciones               |
-| `cliente`    | Consulta y cancelación de sus propias citas (`/mis-citas`)             |
+| `admin`      | Todo el sistema: gestión, empleados, reportes y catálogos               |
+| `trabajador` | Lectura, agenda, clientes, citas, pagos, QR, calificaciones y su foto propia |
+| `cliente`    | Consulta, cancelación y reprogramación de sus citas (`/mis-citas`)     |
 
-La escritura de empleados, servicios, tipos de corte, productos y proveedores, los reportes y
-`GET /roles` requieren rol `admin`. Las rutas de agenda, pagos, clientes y calificaciones aceptan
-`admin` y `trabajador`. El portal del cliente (`/mis-citas`) es exclusivo del rol `cliente`.
+La escritura de empleados, servicios y tipos de corte, los reportes, las notificaciones y la caja
+requieren rol `admin`. El admin puede activar/desactivar barberos y editar sus datos, servicios y
+foto. El trabajador solo puede consultar y actualizar su propia foto mediante `/mi-perfil/foto`.
+Las rutas de agenda, pagos, QR, clientes y calificaciones aceptan `admin` y `trabajador`. El portal
+del cliente (`/mis-citas`) es exclusivo del rol `cliente`.
 
 ## Reglas de negocio de citas
 
@@ -180,37 +240,109 @@ La escritura de empleados, servicios, tipos de corte, productos y proveedores, l
    mismo empleado (restricción `EXCLUDE` GIST en `citas`).
 
 `POST /citas/{id}/completar` genera la **comisión** del empleado (precio × % del servicio), descuenta
-el **stock** de los productos del servicio registrando `movimientos_stock` y registra el **pago**
+y registra el **pago**
 automático del total (tabla `pagos`). También genera el `calificacion_token` para la calificación
-pública.
+pública. La comisión guarda el split completo: `monto` (barbero), `monto_barberia`, y ambos
+porcentajes. El porcentaje por defecto es 85/15 y puede sobrescribirse por servicio.
 
-`PATCH /citas/{id}/estado` → `confirmada` programa un **recordatorio** 24 h antes (config
-`recordatorio_horas_antes` en `config/blackhound.php`), procesado por `EnviarRecordatorioJob`
-(WhatsApp simulado vía Log).
+`PATCH /citas/{id}/estado` → `confirmada` programa una **notificación de confirmación** y un
+**recordatorio** 24 h antes (`recordatorio_horas_antes` en `config/blackhound.php`). Al reprogramar
+se cancelan las notificaciones pendientes y se programa el nuevo recordatorio.
 
-Los pagos se gestionan además manualmente (`POST /pagos` para una cita completada, `PATCH /pagos/{id}/estado`
-para marcar pagado o reembolsado). Una cita solo admite un pago.
+## Notificaciones
+
+Las notificaciones se guardan en `recordatorios` con `tipo` (`confirmacion`, `recordatorio`,
+`verificacion`), canal, destino, estado, costo estimado y proveedor. La confirmaci��n de la cita se
+env��a preferentemente por WhatsApp y hace fallback a email; el recordatorio usa el canal por
+defecto configurado. El env��o se procesa en cola con `notificaciones:procesar`, programado cada
+minuto.
+
+```bash
+# Procesar notificaciones pendientes manualmente
+php artisan notificaciones:procesar
+
+# Historial (admin)
+GET /api/v1/notificaciones
+GET /api/v1/notificaciones/{notificacion}
+```
+
+El recordatorio incluye enlaces públicos para confirmar o cancelar la cita. Al confirmar una
+reserva se envía de inmediato el WhatsApp de confirmación; el mensaje incluye servicio, barbero,
+fecha y total en bolivianos. En desarrollo WhatsApp se simula con `WHATSAPP_DRIVER=log`. Para usar la
+API oficial de WhatsApp Business se configura `WHATSAPP_DRIVER=cloud`, `WHATSAPP_TOKEN`,
+`WHATSAPP_PHONE_NUMBER_ID` y opcionalmente `WHATSAPP_API_VERSION`; el destino se normaliza con
+`WHATSAPP_DEFAULT_COUNTRY_CODE=591`. Fuera de la ventana de 24 h se requiere una plantilla aprobada
+en `WHATSAPP_TEMPLATE_CONFIRMACION` con 5 parámetros: nombre, servicio, barbero, fecha y total.
+`WHATSAPP_TEMPLATE_IDIOMA` define el idioma (default `es`). Los costos se ajustan con
+`NOTIFICACION_COSTO_EMAIL` y `NOTIFICACION_COSTO_WHATSAPP`.
+
+### Gmail SMTP
+
+El canal por defecto es email (`NOTIFICACION_CANAL_DEFAULT=email`). Para enviar recordatorios con
+Gmail, completa en `.env`:
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_SCHEME=null
+MAIL_USERNAME="tu_correo@gmail.com"
+MAIL_PASSWORD="tu_app_password"
+MAIL_FROM_ADDRESS="${MAIL_USERNAME}"
+```
+
+Usa una **App Password** de Google, no la contraseña normal de la cuenta. Requiere activar la
+verificación en dos pasos. Después de editar `.env` ejecuta `php artisan config:clear`. Gmail envía
+el recordatorio al email del cliente registrado; si el cliente no tiene email, el sistema usa su
+WhatsApp.
+
+## Cobro con QR y cierre de caja
+
+`POST /api/v1/citas/{cita}/qr` genera un `qr_cobro` con payload EMVCo y referencia única. La imagen
+SVG se obtiene con `GET /api/v1/qr-cobros/{qrCobro}/imagen`. La confirmación pública
+`POST /api/v1/publico/qr/{referencia}/confirmar` marca el QR como confirmado si sigue vigente
+(`QR_VIGENCIA_MINUTOS`, default 15), asocia el pago de la cita y deja el pago en estado `pagado`
+con método `qr`.
+
+El cierre de caja diario consolida pagos cobrados, comisiones generadas, parte de la barbería y
+comisiones pendientes:
+
+```bash
+GET  /api/v1/caja/resumen
+GET  /api/v1/caja/cierres
+POST /api/v1/caja/cierres
+GET  /api/v1/caja/cierres/{cierre}
+```
+
+Una cita solo admite un pago. Los pagos se gestionan además manualmente (`POST /pagos` para una cita
+completada, `PATCH /pagos/{id}/estado` para marcar pagado o reembolsado).
 
 ## Reserva pública y portal del cliente
 
 El cliente final puede reservar sin iniciar sesión mediante un flujo de **doble opt-in**:
 
-1. `POST /publico/citas` valida disponibilidad y crea la cita en estado `pendiente_verificacion`
-   con un `verificacion_token` y una expiración de 30 minutos (`config/blackhound.php`).
-2. El enlace de confirmación se registra en el **log** de Laravel y se devuelve en la respuesta
-   para facilitar las pruebas.
-3. `GET /publico/citas/confirmar/{token}` confirma la cita y programa su recordatorio.
+1. `POST /publico/citas` exige `consentimiento: true`, valida disponibilidad y crea la cita en estado
+   `pendiente_verificacion` con un `verificacion_token` y una expiración de 30 minutos
+   (`config/blackhound.php`).
+2. El enlace de confirmación se envía como notificación `verificacion` (email/WhatsApp), se registra
+   en el **log** de Laravel y se devuelve en la respuesta para facilitar las pruebas.
+3. `GET /publico/citas/confirmar/{token}` confirma la cita, envía la confirmación por WhatsApp y
+   programa su recordatorio. En navegador redirige a
+   `${FRONTEND_URL}/reserva/confirmada?estado=confirmada|ya_confirmada|expirada|invalida`; para
+   clientes JSON conserva la respuesta estructurada.
 4. `php artisan reservas:expirar` (programado cada minuto) cancela las reservas vencidas y libera
    el cupo. El límite por defecto es de **2 reservas activas por teléfono**.
 
-El cliente registrado puede consultar y cancelar sus citas:
+El cliente registrado puede consultar, cancelar y reprogramar sus citas:
 
 ```bash
-GET  /api/v1/mis-citas
-POST /api/v1/mis-citas/{cita}/cancelar
+GET   /api/v1/mis-citas
+POST  /api/v1/mis-citas/{cita}/cancelar
+PATCH /api/v1/mis-citas/{cita}/reprogramar
 ```
 
-La cancelación exige al menos 2 horas de anticipación (`cancelacion_horas_minimas`).
+La cancelación y la reprogramación exigen al menos 2 horas de anticipación
+(`cancelacion_horas_minimas` y `reprogramacion_horas_minimas`).
 
 ## Reportes
 
@@ -227,9 +359,10 @@ Criterios clave:
 
 - **Ventas**: muestra *ambos* enfoques: `total_imputado` (citas completadas, precio del servicio o el pago
   registrado) y `total_cobrado` (pagos en estado `pagado` según `pagado_en`), con desglose por día y método.
-- **Comisiones**: acumulado por empleado (`monto_total`, `pendiente`, `pagado`) de las citas completadas.
+- **Comisiones**: acumulado por empleado (`monto_total`, `pendiente`, `pagado`) de las citas completadas,
+  junto con `monto_barberia` y los porcentajes del split.
+- **Citas**: volumen por estado, inasistencias, cancelaciones y ocupación por barbero en el rango.
 - **Ocupación**: horas de citas vigentes / horas de turno disponibles por empleado en el rango.
-- **Stock**: existencia, productos sin stock/bajo stock y entradas/salidas del periodo.
 
 Ejemplos:
 
@@ -247,9 +380,10 @@ El cliente final puede consultar el catálogo de Blackhound **sin iniciar sesió
 GET /api/v1/publico/catalogo
 ```
 
-Devuelve `negocio`, `tipos_corte` activos (con `imagen`), `servicios` y `barberos` (con `foto`,
-`calificacion_promedio` y `total_calificaciones`). El cliente selecciona un tipo de corte y un
-servicio; el panel puede registrar la cita enviando `tipo_corte_id` en `POST /citas`.
+Devuelve `negocio`, `tipos_corte` activos (con `imagen`), `servicios` (con `descripcion` e `imagen`)
+y `barberos` activos (con `foto`, `calificacion_promedio` y `total_calificaciones`). Los barberos
+inactivos se excluyen del catálogo y de la disponibilidad pública. El cliente selecciona un tipo de
+corte y un servicio; el panel puede registrar la cita enviando `tipo_corte_id` en `POST /citas`.
 
 Al completar una cita (`POST /citas/{id}/completar`) se genera un `calificacion_token` único y el
 campo `enlace_calificacion` en la respuesta de la cita. Con ese enlace, el cliente califica la cita
@@ -280,13 +414,17 @@ app/
 ├── Models/                     # modelos Eloquent
 ├── Services/                   # lógica de negocio
 │   ├── Auth/AuthService
+│   ├── Caja/CierreCajaService
 │   ├── Calificaciones/CalificacionService
 │   ├── Citas/CitaService, DisponibilidadService
-│   ├── Stock/StockService
-│   ├── Recordatorios/RecordatorioService
+│   ├── Notificaciones/NotificacionService, Canales/*
+│   ├── Pagos/PagoService
+│   ├── Qr/QrCobroService
+│   ├── Reportes/ReporteService
+│   ├── Recordatorios/RecordatorioService  # wrapper de compatibilidad
 │   └── Reservas/ReservaPublicaService
-├── Console/Commands/ExpirarReservasPendientes.php
-└── Jobs/EnviarRecordatorioJob  # cola de recordatorios
+├── Console/Commands/ExpirarReservasPendientes.php, ProcesarNotificacionesPendientes.php
+└── Jobs/EnviarNotificacionJob, EnviarRecordatorioJob  # este último por compatibilidad
 ```
 
 La aplicación es **single-tenant**: no existe tabla `tenants` ni columnas `tenant_id`; todos los
@@ -303,9 +441,8 @@ El seeder (`php artisan migrate --seed`) crea los datos demo de Blackhound:
 | Usuario cliente  | `cliente@blackhound.test` / `secret123` |
 | Roles            | 3 (`admin`, `trabajador`, `cliente`) |
 | Negocio          | Blackhound                   |
-| Barberos         | 7 (Marco Diaz = id 7)        |
-| Servicios        | 4 (Corte fade premium = id 4)|
-| Productos        | 5 (Shampoo profesional 1L = id 1) |
+| Barberos         | 7 (Marco Diaz = id 7), con fotos demo desde `img/` |
+| Servicios        | 4: Corte clasico Bs 40, Corte con diseno Bs 50, Corte + barba Bs 80, Tinte completo Bs 80 |
 | Tipos de corte   | 4                            |
 
 La carpeta `docs/ejemplos` contiene peticiones curl (`.bat` + cuerpos `.json`) usadas en las

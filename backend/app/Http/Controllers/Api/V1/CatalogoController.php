@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\V1\EmpleadoResource;
-use App\Http\Resources\V1\ServicioResource;
+use App\Http\Resources\V1\BarberoPublicoResource;
+use App\Http\Resources\V1\ServicioPublicoResource;
 use App\Http\Resources\V1\TipoCorteResource;
 use App\Models\Empleado;
 use App\Models\Servicio;
@@ -25,8 +25,8 @@ class CatalogoController extends Controller
                 'nombre' => config('app.name'),
             ],
             'tipos_corte' => TipoCorteResource::collection($this->tiposCorteActivos())->resolve(),
-            'servicios' => ServicioResource::collection($this->serviciosConPromedio())->resolve(),
-            'barberos' => EmpleadoResource::collection($this->barberosConPromedio())->resolve(),
+            'servicios' => ServicioPublicoResource::collection($this->serviciosConPromedio())->resolve(),
+            'barberos' => BarberoPublicoResource::collection($this->barberosConPromedio())->resolve(),
         ]);
     }
 
@@ -37,12 +37,12 @@ class CatalogoController extends Controller
 
     public function servicios(): JsonResponse
     {
-        return ServicioResource::collection($this->serviciosConPromedio())->response();
+        return ServicioPublicoResource::collection($this->serviciosConPromedio())->response();
     }
 
     public function barberos(): JsonResponse
     {
-        return EmpleadoResource::collection($this->barberosConPromedio())->response();
+        return BarberoPublicoResource::collection($this->barberosConPromedio())->response();
     }
 
     protected function tiposCorteActivos(): Collection
@@ -63,6 +63,7 @@ class CatalogoController extends Controller
     protected function barberosConPromedio(): Collection
     {
         return Empleado::with(['servicios'])
+            ->where('activo', true)
             ->withAvg('calificaciones', 'estrellas')
             ->withCount('calificaciones')
             ->orderBy('nombre')

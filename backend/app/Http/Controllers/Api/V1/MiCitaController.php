@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ReprogramarCitaRequest;
-use App\Http\Resources\V1\CitaResource;
+use App\Http\Resources\V1\CitaClienteResource;
 use App\Models\Cita;
 use App\Services\Citas\CitaService;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +31,7 @@ class MiCitaController extends Controller
             ->orderByDesc('fecha_hora_inicio')
             ->paginate();
 
-        return CitaResource::collection($citas)->response();
+        return CitaClienteResource::collection($citas)->response();
     }
 
     public function cancelar(Request $request, Cita $cita): JsonResponse
@@ -60,7 +60,7 @@ class MiCitaController extends Controller
 
         return response()->json([
             'message' => 'Cita cancelada.',
-            'data' => new CitaResource($cita),
+            'data' => new CitaClienteResource($cita),
         ]);
     }
 
@@ -76,7 +76,7 @@ class MiCitaController extends Controller
 
         return response()->json([
             'message' => 'Cita reprogramada.',
-            'data' => new CitaResource($cita),
+            'data' => new CitaClienteResource($cita),
         ]);
     }
 }

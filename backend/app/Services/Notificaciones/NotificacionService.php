@@ -8,7 +8,6 @@ use App\Models\Cliente;
 use App\Models\Recordatorio;
 use App\Services\Notificaciones\Canales\CanalNotificacion;
 use App\Services\Notificaciones\Canales\EmailCanal;
-use App\Services\Notificaciones\Canales\ResultadoEnvio;
 use App\Services\Notificaciones\Canales\WhatsAppCanal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -19,7 +18,11 @@ class NotificacionService
 {
     public function programarConfirmacion(Cita $cita): Recordatorio
     {
-        return $this->crearSiNoExiste($cita, Recordatorio::TIPO_CONFIRMACION);
+        return $this->crearSiNoExiste(
+            $cita,
+            Recordatorio::TIPO_CONFIRMACION,
+            canalPreferido: Recordatorio::CANAL_WHATSAPP,
+        );
     }
 
     public function programarRecordatorio(Cita $cita): Recordatorio
@@ -115,6 +118,7 @@ class NotificacionService
         string $tipo,
         ?Carbon $programada = null,
         array $metadata = [],
+        ?string $canalPreferido = null,
     ): Recordatorio {
         $existente = $cita->recordatorios()
             ->where('tipo', $tipo)
@@ -126,7 +130,7 @@ class NotificacionService
         }
 
         $cita->loadMissing('cliente');
-        [$canal, $destino] = $this->resolverCanal($cita->cliente);
+        [$canal, $destino] = $this->resolverCanal($cita->cliente, $canalPreferido);
 
         $programada ??= now();
         $programada = $programada->isPast() ? now() : $programada;
@@ -199,11 +203,13 @@ class NotificacionService
         $servicio = $cita->servicio?->nombre ?? 'servicio';
         $empleado = $cita->empleado?->nombre ?? 'barbero';
         $fecha = $cita->fecha_hora_inicio?->format('d/m/Y H:i') ?? '';
+        $total = 'Bs '.number_format((float) ($cita->servicio?->precio ?? 0), 2, '.', ',');
 
         return match ($notificacion->tipo) {
             Recordatorio::TIPO_CONFIRMACION => [
-                'Cita confirmada - Blackhound',
-                "Hola {$cliente}, tu cita de {$servicio} con {$empleado} fue confirmada para el {$fecha}.",
+                'Reserva confirmada - Blackhound',
+                "Hola {$cliente}, tu reserva en Blackhound fue realizada y confirmada. ".
+                "Servicio: {$servicio}. Barbero: {$empleado}. Fecha: {$fecha}. Total: {$total}. Te esperamos.",
             ],
             Recordatorio::TIPO_RECORDATORIO => [
                 'Recordatorio de tu cita - Blackhound',

@@ -39,7 +39,7 @@ class AuthService
             $cliente->update(['usuario_id' => $usuario->id]);
 
             return [
-                'usuario' => $usuario->load('rol', 'cliente'),
+                'usuario' => $usuario->load('rol', 'cliente', 'empleado'),
                 'cliente' => $cliente,
                 'token' => $this->issueToken($usuario),
             ];
@@ -48,14 +48,18 @@ class AuthService
 
     public function login(array $data): array
     {
-        $usuario = Usuario::where('email', $data['email'])->first();
+        $usuario = Usuario::with('empleado')->where('email', $data['email'])->first();
 
         if (! $usuario || ! Hash::check($data['password'], $usuario->password)) {
             throw new AuthenticationException('Credenciales invalidas.');
         }
 
+        if ($usuario->empleado && ! $usuario->empleado->activo) {
+            throw new AuthenticationException('Tu cuenta de barbero esta desactivada.');
+        }
+
         return [
-            'usuario' => $usuario->load('rol', 'cliente'),
+            'usuario' => $usuario->load('rol', 'cliente', 'empleado'),
             'token' => $this->issueToken($usuario),
         ];
     }

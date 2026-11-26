@@ -5,8 +5,6 @@ namespace Database\Seeders;
 use App\Models\Cliente;
 use App\Models\Empleado;
 use App\Models\HorarioDisponibilidad;
-use App\Models\Producto;
-use App\Models\Proveedor;
 use App\Models\Rol;
 use App\Models\Servicio;
 use App\Models\TipoCorte;
@@ -18,8 +16,7 @@ use Illuminate\Support\Facades\DB;
  * Datos demo de Blackhound (barberia unica).
  *
  * Deja IDs estables que usan los ejemplos de la documentacion y la suite
- * de regresion: empleado 7 (Marco Diaz), servicio 4 (Corte fade premium)
- * y producto 1 (Shampoo profesional 1L).
+ * de regresion: empleado 7 (Marco Diaz) y servicio 4 (Corte con diseno).
  */
 class DatabaseSeeder extends Seeder
 {
@@ -40,6 +37,8 @@ class DatabaseSeeder extends Seeder
 
             $this->vincularUsuarios($trabajador, $clienteUsuario);
         });
+
+        $this->call(FotosBarberosDemoSeeder::class);
     }
 
     /**
@@ -80,27 +79,11 @@ class DatabaseSeeder extends Seeder
 
     protected function datosDemo(Usuario $trabajador): void
     {
-        $proveedores = collect([
-            ['nombre' => "Distribuidora L'Oreal", 'telefono' => '60011111'],
-            ['nombre' => 'Beauty Supply Bolivia', 'telefono' => '60022222'],
-            ['nombre' => 'Importadora Andina', 'telefono' => '60033333'],
-            ['nombre' => 'Barber Tools SRL', 'telefono' => '60044444'],
-            ['nombre' => 'Estilo Profesional', 'telefono' => '60055555'],
-        ])->map(fn (array $data) => Proveedor::create($data));
-
-        $productos = collect([
-            ['proveedor_id' => $proveedores[0]->id, 'nombre' => 'Shampoo profesional 1L', 'stock_actual' => 7, 'stock_minimo' => 2],
-            ['proveedor_id' => $proveedores[1]->id, 'nombre' => 'Acondicionador 500ml', 'stock_actual' => 0, 'stock_minimo' => 3],
-            ['proveedor_id' => $proveedores[2]->id, 'nombre' => 'Cera moldeadora', 'stock_actual' => 15, 'stock_minimo' => 5],
-            ['proveedor_id' => $proveedores[0]->id, 'nombre' => 'Tinte negro', 'stock_actual' => 8, 'stock_minimo' => 4],
-            ['proveedor_id' => $proveedores[3]->id, 'nombre' => 'Navajas desechables', 'stock_actual' => 20, 'stock_minimo' => 10],
-        ])->map(fn (array $data) => Producto::create($data));
-
         $servicios = collect([
-            ['nombre' => 'Corte clasico', 'duracion_min' => 30, 'precio' => 25.00, 'porcentaje_comision' => 85],
-            ['nombre' => 'Corte + barba', 'duracion_min' => 45, 'precio' => 40.00, 'porcentaje_comision' => 85],
+            ['nombre' => 'Corte clasico', 'duracion_min' => 30, 'precio' => 40.00, 'porcentaje_comision' => 85],
+            ['nombre' => 'Corte + barba', 'duracion_min' => 45, 'precio' => 80.00, 'porcentaje_comision' => 85],
             ['nombre' => 'Tinte completo', 'duracion_min' => 90, 'precio' => 80.00, 'porcentaje_comision' => 85],
-            ['nombre' => 'Corte fade premium', 'duracion_min' => 40, 'precio' => 55.50, 'porcentaje_comision' => 85],
+            ['nombre' => 'Corte con diseno', 'duracion_min' => 40, 'precio' => 50.00, 'porcentaje_comision' => 85],
         ])->map(fn (array $data) => Servicio::create($data));
 
         $empleados = collect([
@@ -121,7 +104,12 @@ class DatabaseSeeder extends Seeder
             ['nombre' => 'Carla Flores', 'telefono' => '71110003', 'email' => 'carla.flores@test.com'],
             ['nombre' => 'Daniel Ortiz', 'telefono' => '71110004', 'email' => 'daniel.ortiz@test.com'],
             ['nombre' => 'Elena Ramos', 'telefono' => '71110005', 'email' => 'elena.ramos@test.com'],
-        ])->each(fn (array $data) => Cliente::create($data));
+        ])->each(fn (array $data) => Cliente::create([
+            ...$data,
+            'consentimiento_aceptado' => true,
+            'consentimiento_en' => now(),
+            'consentimiento_version' => Cliente::CONSENTIMIENTO_VERSION,
+        ]));
 
         collect([
             ['nombre' => 'Corte clasico', 'descripcion' => 'Tijera y maquina, acabado natural.'],
@@ -131,7 +119,6 @@ class DatabaseSeeder extends Seeder
         ])->each(fn (array $data) => TipoCorte::create($data));
 
         $this->asignarServicios($empleados, $servicios);
-        $this->asignarConsumos($servicios, $productos);
         $this->asignarHorarios($empleados);
     }
 
@@ -167,13 +154,6 @@ class DatabaseSeeder extends Seeder
                 collect($indicesServicios)->map(fn (int $i) => $servicios[$i]->id)->all()
             );
         }
-    }
-
-    protected function asignarConsumos($servicios, $productos): void
-    {
-        $servicios[1]->productos()->attach($productos[1]->id, ['cantidad_usada' => 1]);
-        $servicios[2]->productos()->attach($productos[3]->id, ['cantidad_usada' => 1]);
-        $servicios[3]->productos()->attach($productos[0]->id, ['cantidad_usada' => 1]);
     }
 
     protected function asignarHorarios($empleados): void

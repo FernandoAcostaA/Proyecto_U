@@ -68,6 +68,7 @@ class QrCobroTest extends TestCase
         $this->assertDatabaseHas('pagos', [
             'cita_id' => $cita->id,
             'estado' => Pago::ESTADO_PAGADO,
+            'metodo' => Pago::METODO_QR,
         ]);
     }
 

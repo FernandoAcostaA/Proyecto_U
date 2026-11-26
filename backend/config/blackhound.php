@@ -27,6 +27,13 @@ return [
         'endpoint' => env('WHATSAPP_ENDPOINT'),
         'token' => env('WHATSAPP_TOKEN'),
         'from' => env('WHATSAPP_FROM'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'api_version' => env('WHATSAPP_API_VERSION', 'v23.0'),
+        'default_country_code' => env('WHATSAPP_DEFAULT_COUNTRY_CODE', '591'),
+        'templates' => [
+            'confirmacion' => env('WHATSAPP_TEMPLATE_CONFIRMACION', ''),
+            'idioma' => env('WHATSAPP_TEMPLATE_IDIOMA', 'es'),
+        ],
     ],
 
     /*
@@ -38,6 +45,8 @@ return [
     | activas por telefono y horas minimas para que un cliente cancele.
     |
     */
+
+    'frontend_url' => env('FRONTEND_URL', 'http://127.0.0.1:5173'),
 
     'reserva_verificacion_minutos' => 30,
 

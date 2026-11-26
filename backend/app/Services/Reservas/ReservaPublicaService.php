@@ -4,6 +4,7 @@ namespace App\Services\Reservas;
 
 use App\Models\Cita;
 use App\Models\Cliente;
+use App\Models\Recordatorio;
 use App\Services\Citas\CitaService;
 use App\Services\Notificaciones\NotificacionService;
 use Illuminate\Support\Carbon;
@@ -113,6 +114,16 @@ class ReservaPublicaService
                 'verificacion_expira_en' => null,
             ]);
         });
+
+        $confirmacion = $cita->recordatorios()
+            ->where('tipo', Recordatorio::TIPO_CONFIRMACION)
+            ->where('estado', Recordatorio::ESTADO_PENDIENTE)
+            ->latest()
+            ->first();
+
+        if ($confirmacion) {
+            $this->notificaciones->enviar($confirmacion);
+        }
 
         return $cita->fresh(['cliente', 'empleado', 'servicio', 'tipoCorte']);
     }

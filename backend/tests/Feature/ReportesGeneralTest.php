@@ -25,11 +25,4 @@ class ReportesGeneralTest extends TestCase
             ->assertOk()
             ->assertJsonPath('tipo', 'ocupacion');
     }
-
-    public function test_stock_devuelve_tipo(): void
-    {
-        $this->getJson('/api/v1/reportes/stock')
-            ->assertOk()
-            ->assertJsonPath('tipo', 'stock');
-    }
 }

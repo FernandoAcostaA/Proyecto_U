@@ -30,6 +30,7 @@ class DisponibilidadService
         $diaSemana = (int) Carbon::parse($fecha)->dayOfWeek;
 
         $empleados = $servicio->empleados()
+            ->where('empleados.activo', true)
             ->whereHas('horariosDisponibilidad', fn ($q) => $q->where('dia_semana', $diaSemana))
             ->with(['horariosDisponibilidad' => fn ($q) => $q->where('dia_semana', $diaSemana)])
             ->get();
@@ -59,6 +60,10 @@ class DisponibilidadService
         Cita::expirarVerificacionesPendientes();
 
         $errores = [];
+
+        if (! $empleado->activo) {
+            $errores['empleado_id'] = 'El empleado seleccionado esta desactivado.';
+        }
 
         if (! $this->esCapacitado($empleado, $servicio)) {
             $errores['empleado_id'] = 'El empleado seleccionado no esta capacitado para el servicio elegido.';

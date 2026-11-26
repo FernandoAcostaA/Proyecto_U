@@ -48,8 +48,10 @@ digraph ER {
           <tr><td bgcolor="#2E86C1" colspan="2"><font color="white"><b>servicios</b></font></td></tr>
           <tr><td><b>id</b> PK</td></tr>
           <tr><td>nombre</td></tr>
+          <tr><td>descripcion</td></tr>
           <tr><td>duracion_min</td></tr>
           <tr><td>precio</td></tr>
+          <tr><td>imagen</td></tr>
           <tr><td>porcentaje_comision</td></tr>
         </table>>];
 
@@ -68,32 +70,9 @@ digraph ER {
           <tr><td>nombre</td></tr>
           <tr><td>telefono (u)</td></tr>
           <tr><td>email</td></tr>
-        </table>>];
-
-    proveedores [label=<
-        <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="white">
-          <tr><td bgcolor="#2E86C1" colspan="2"><font color="white"><b>proveedores</b></font></td></tr>
-          <tr><td><b>id</b> PK</td></tr>
-          <tr><td>nombre</td></tr>
-          <tr><td>telefono</td></tr>
-        </table>>];
-
-    productos [label=<
-        <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="white">
-          <tr><td bgcolor="#2E86C1" colspan="2"><font color="white"><b>productos</b></font></td></tr>
-          <tr><td><b>id</b> PK</td></tr>
-          <tr><td>proveedor_id FK (n)</td></tr>
-          <tr><td>nombre</td></tr>
-          <tr><td>stock_actual</td></tr>
-          <tr><td>stock_minimo</td></tr>
-        </table>>];
-
-    servicio_producto [label=<
-        <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="white">
-          <tr><td bgcolor="#58D68D" colspan="2"><font color="white"><b>servicio_producto</b></font></td></tr>
-          <tr><td>servicio_id PK, FK</td></tr>
-          <tr><td>producto_id PK, FK</td></tr>
-          <tr><td>cantidad_usada</td></tr>
+          <tr><td>consentimiento_aceptado</td></tr>
+          <tr><td>consentimiento_en (n)</td></tr>
+          <tr><td>consentimiento_version (n)</td></tr>
         </table>>];
 
     tipos_corte [label=<
@@ -130,6 +109,9 @@ digraph ER {
           <tr><td>cita_id FK (u)</td></tr>
           <tr><td>empleado_id FK</td></tr>
           <tr><td>monto</td></tr>
+          <tr><td>porcentaje_barbero</td></tr>
+          <tr><td>porcentaje_barberia</td></tr>
+          <tr><td>monto_barberia</td></tr>
           <tr><td>estado_pago</td></tr>
         </table>>];
 
@@ -139,7 +121,7 @@ digraph ER {
           <tr><td><b>id</b> PK</td></tr>
           <tr><td>cita_id FK (u)</td></tr>
           <tr><td>monto</td></tr>
-          <tr><td>metodo</td></tr>
+          <tr><td>metodo (efectivo/tarjeta/transferencia/qr/otro)</td></tr>
           <tr><td>estado</td></tr>
           <tr><td>pagado_en</td></tr>
         </table>>];
@@ -161,20 +143,54 @@ digraph ER {
           <tr><td bgcolor="#2E86C1" colspan="2"><font color="white"><b>recordatorios</b></font></td></tr>
           <tr><td><b>id</b> PK</td></tr>
           <tr><td>cita_id FK</td></tr>
+          <tr><td>tipo</td></tr>
           <tr><td>canal</td></tr>
+          <tr><td>destino (n)</td></tr>
+          <tr><td>proveedor (n)</td></tr>
+          <tr><td>costo_estimado</td></tr>
+          <tr><td>asunto (n)</td></tr>
+          <tr><td>mensaje (n)</td></tr>
+          <tr><td>error (n)</td></tr>
+          <tr><td>id_externo (n)</td></tr>
+          <tr><td>respuesta_token (u, n)</td></tr>
           <tr><td>fecha_envio_programada</td></tr>
-          <tr><td>fecha_envio_real</td></tr>
+          <tr><td>fecha_envio_real (n)</td></tr>
+          <tr><td>respondido_en (n)</td></tr>
+          <tr><td>respuesta (n)</td></tr>
           <tr><td>estado</td></tr>
+          <tr><td>metadata (n)</td></tr>
         </table>>];
 
-    movimientos_stock [label=<
+    cierres_caja [label=<
         <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="white">
-          <tr><td bgcolor="#2E86C1" colspan="2"><font color="white"><b>movimientos_stock</b></font></td></tr>
+          <tr><td bgcolor="#2E86C1" colspan="2"><font color="white"><b>cierres_caja</b></font></td></tr>
           <tr><td><b>id</b> PK</td></tr>
-          <tr><td>producto_id FK</td></tr>
-          <tr><td>cita_id FK (n)</td></tr>
-          <tr><td>tipo (entrada|salida)</td></tr>
-          <tr><td>cantidad</td></tr>
+          <tr><td>fecha (u)</td></tr>
+          <tr><td>cantidad_pagos</td></tr>
+          <tr><td>cantidad_citas</td></tr>
+          <tr><td>total_cobrado</td></tr>
+          <tr><td>total_comisiones</td></tr>
+          <tr><td>total_barberia</td></tr>
+          <tr><td>total_pendiente_comisiones</td></tr>
+          <tr><td>detalle (n)</td></tr>
+          <tr><td>notas (n)</td></tr>
+          <tr><td>cerrado_por FK (n)</td></tr>
+        </table>>];
+
+    qr_cobros [label=<
+        <table border="0" cellborder="1" cellspacing="0" cellpadding="4" bgcolor="white">
+          <tr><td bgcolor="#2E86C1" colspan="2"><font color="white"><b>qr_cobros</b></font></td></tr>
+          <tr><td><b>id</b> PK</td></tr>
+          <tr><td>cita_id FK</td></tr>
+          <tr><td>pago_id FK (n)</td></tr>
+          <tr><td>referencia (u)</td></tr>
+          <tr><td>payload</td></tr>
+          <tr><td>monto</td></tr>
+          <tr><td>estado</td></tr>
+          <tr><td>expira_en (n)</td></tr>
+          <tr><td>confirmado_en (n)</td></tr>
+          <tr><td>confirmado_por FK (n)</td></tr>
+          <tr><td>metadata (n)</td></tr>
         </table>>];
 
     roles -> usuarios [label="1:N", dir=none];
@@ -183,9 +199,6 @@ digraph ER {
     empleados -> horarios [label="1:N", dir=none];
     servicios -> servicio_empleado [label="1:N", dir=none];
     empleados -> servicio_empleado [label="1:N", dir=none];
-    servicios -> servicio_producto [label="1:N", dir=none];
-    productos -> servicio_producto [label="1:N", dir=none];
-    proveedores -> productos [label="1:N", dir=none];
 
     clientes -> citas [label="1:N", dir=none];
     empleados -> citas [label="1:N", dir=none];
@@ -195,8 +208,10 @@ digraph ER {
     citas -> pagos [label="1:1", dir=none];
     citas -> calificaciones [label="1:1", dir=none];
     citas -> recordatorios [label="1:N", dir=none];
-    citas -> movimientos_stock [label="1:N", dir=none];
-    productos -> movimientos_stock [label="1:N", dir=none];
+    citas -> qr_cobros [label="1:N", dir=none];
+    pagos -> qr_cobros [label="1:N", dir=none];
+    usuarios -> cierres_caja [label="1:N", dir=none];
+    usuarios -> qr_cobros [label="1:N", dir=none];
     empleados -> calificaciones [label="1:N", dir=none];
     servicios -> calificaciones [label="1:N", dir=none];
 }

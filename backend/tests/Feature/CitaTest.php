@@ -73,7 +73,7 @@ class CitaTest extends TestCase
 
         $empleado = Empleado::create([
             'nombre' => 'Barbero No Capacitado',
-            'telefono' => '900002801',
+            'telefono' => '78002801',
             'comision_base' => 30,
             'fecha_ingreso' => now()->subYear()->toDateString(),
         ]);

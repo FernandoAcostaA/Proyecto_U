@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1\Auth;
 
+use App\Support\TelefonoBolivia;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -12,14 +13,30 @@ class RegisterRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('telefono')) {
+            $this->merge([
+                'telefono' => TelefonoBolivia::normalizar($this->input('telefono')),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [
             'nombre' => ['required', 'string', 'max:255'],
-            'telefono' => ['required', 'string', 'max:20', 'unique:clientes,telefono'],
+            'telefono' => ['required', 'string', 'regex:/^[67]\d{7}$/', 'unique:clientes,telefono'],
             'email' => ['required', 'email', 'max:255', 'unique:usuarios,email'],
             'password' => ['required', 'confirmed', Password::min(8)],
             'consentimiento' => ['required', 'accepted'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'telefono.regex' => 'Ingresa un celular de Bolivia de 8 digitos (ej. 78138207).',
         ];
     }
 }

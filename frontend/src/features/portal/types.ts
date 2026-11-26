@@ -1,0 +1,13 @@
+import type { Empleado, EstadoCita, Servicio, TipoCorte } from '@/shared/types'
+
+export interface MiCita {
+  id: number
+  empleado?: Empleado
+  servicio?: Servicio
+  tipo_corte?: TipoCorte | null
+  fecha_hora_inicio: string
+  fecha_hora_fin: string
+  estado: EstadoCita
+  calificacion?: Record<string, unknown> | null
+  enlace_calificacion?: string | null
+}

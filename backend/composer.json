@@ -2,13 +2,13 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "glamstock/glamstock",
     "type": "project",
-    "description": "API REST para la gestion de la barberia Blackhound (citas, inventario y reportes).",
-    "keywords": ["laravel", "barberia", "citas", "inventario"],
+    "description": "API REST para la gestion de la barberia Blackhound (citas, pagos y reportes).",
+    "keywords": ["laravel", "barberia", "citas", "pagos"],
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "bacon/bacon-qr-code": "3.0",
-        "laravel/framework": "^11.0",
+        "bacon/bacon-qr-code": "^3.0",
+        "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.9"
     },

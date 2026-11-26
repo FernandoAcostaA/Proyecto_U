@@ -45,6 +45,22 @@ class PublicoTest extends TestCase
             ]);
     }
 
+    public function test_catalogo_publico_no_expone_datos_internos(): void
+    {
+        $catalogo = $this->getJson('/api/v1/publico/catalogo')
+            ->assertOk()
+            ->json();
+
+        $barbero = $catalogo['barberos'][0];
+        $servicio = $catalogo['servicios'][0];
+
+        foreach (['usuario_id', 'telefono', 'comision_base', 'fecha_ingreso'] as $campo) {
+            $this->assertArrayNotHasKey($campo, $barbero);
+        }
+
+        $this->assertArrayNotHasKey('porcentaje_comision', $servicio);
+    }
+
     public function test_servicios_publicos(): void
     {
         $this->getJson('/api/v1/publico/servicios')

@@ -12,7 +12,7 @@ class RegistroTest extends TestCase
 {
     use DatabaseTransactions;
 
-    private string $telefono = '900001111';
+    private string $telefono = '78001111';
 
     public function test_registro_exitoso_crea_cliente_y_permite_login(): void
     {

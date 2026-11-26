@@ -7,11 +7,9 @@ use App\Models\Cliente;
 use App\Models\Comision;
 use App\Models\Empleado;
 use App\Models\Servicio;
-use App\Models\ServicioProducto;
 use App\Models\TipoCorte;
 use App\Services\Notificaciones\NotificacionService;
 use App\Services\Pagos\PagoService;
-use App\Services\Stock\StockService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,13 +17,12 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Ciclo de vida de las citas: creacion con validacion de disponibilidad,
- * cambio de estado y cierre (completar) con comision + descuento de stock.
+ * cambio de estado y cierre (completar) con comision y pago.
  */
 class CitaService
 {
     public function __construct(
         protected DisponibilidadService $disponibilidad,
-        protected StockService $stock,
         protected NotificacionService $notificaciones,
         protected PagoService $pagos,
     ) {}
@@ -132,8 +129,8 @@ class CitaService
     }
 
     /**
-     * Cierra la cita como completada: genera la comision del servicio, descuenta
-     * el stock consumido y registra el pago automatico del total.
+     * Cierra la cita como completada: genera la comision del servicio y
+     * registra el pago automatico del total.
      */
     public function completar(Cita $cita): Cita
     {
@@ -150,7 +147,6 @@ class CitaService
             ]);
 
             $this->generarComision($cita);
-            $this->descontarStock($cita);
             $this->pagos->registrarAutomatico($cita);
             $this->notificaciones->cancelarPendientes($cita);
         });
@@ -181,15 +177,5 @@ class CitaService
             'monto_barberia' => $montoBarberia,
             'estado_pago' => Comision::ESTADO_PENDIENTE,
         ]);
-    }
-
-    protected function descontarStock(Cita $cita): void
-    {
-        ServicioProducto::where('servicio_id', $cita->servicio_id)
-            ->with('producto')
-            ->get()
-            ->each(function (ServicioProducto $consumo) use ($cita) {
-                $this->stock->salida($consumo->producto, $consumo->cantidad_usada, $cita);
-            });
     }
 }

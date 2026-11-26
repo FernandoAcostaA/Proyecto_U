@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Http\Resources\V1;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
+
+class ServicioPublicoResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'nombre' => $this->nombre,
+            'descripcion' => $this->descripcion,
+            'duracion_min' => $this->duracion_min,
+            'precio' => $this->precio,
+            'imagen' => $this->imagen,
+            'imagen_url' => $this->imagen ? Storage::disk('public')->url($this->imagen) : null,
+            'calificacion_promedio' => $this->calificacionPromedio(),
+            'total_calificaciones' => $this->totalCalificaciones(),
+        ];
+    }
+
+    protected function calificacionPromedio(): ?float
+    {
+        if (! array_key_exists('calificaciones_avg_estrellas', $this->resource->getAttributes())) {
+            return null;
+        }
+
+        return round((float) ($this->calificaciones_avg_estrellas ?? 0), 2);
+    }
+
+    protected function totalCalificaciones(): ?int
+    {
+        if (! array_key_exists('calificaciones_count', $this->resource->getAttributes())) {
+            return null;
+        }
+
+        return (int) $this->calificaciones_count;
+    }
+}

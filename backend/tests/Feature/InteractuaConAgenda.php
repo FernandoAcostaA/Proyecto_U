@@ -23,7 +23,7 @@ trait InteractuaConAgenda
     {
         $this->empleado = Empleado::create([
             'nombre' => 'Barbero Agenda',
-            'telefono' => '900002801',
+            'telefono' => '78002801',
             'comision_base' => 40,
             'fecha_ingreso' => now()->subYear()->toDateString(),
         ]);
@@ -48,7 +48,7 @@ trait InteractuaConAgenda
 
         $this->cliente = Cliente::create([
             'nombre' => 'Cliente Agenda',
-            'telefono' => '900002802',
+            'telefono' => '78002802',
             'email' => 'cliente-agenda@test.com',
         ]);
 

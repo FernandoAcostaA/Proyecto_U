@@ -4,9 +4,13 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreReservaPublicaRequest;
-use App\Http\Resources\V1\CitaResource;
+use App\Http\Resources\V1\CitaPublicaResource;
 use App\Services\Reservas\ReservaPublicaService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class PublicCitaController extends Controller
 {
@@ -18,7 +22,7 @@ class PublicCitaController extends Controller
 
         return response()->json([
             'message' => 'Reserva creada. Confirma tu telefono para completarla.',
-            'data' => new CitaResource($result['cita']),
+            'data' => new CitaPublicaResource($result['cita']),
             'verificacion' => [
                 'token' => $result['token'],
                 'url' => $result['url'],
@@ -27,13 +31,40 @@ class PublicCitaController extends Controller
         ], 201);
     }
 
-    public function confirmar(string $token): JsonResponse
+    public function confirmar(Request $request, string $token): JsonResponse|RedirectResponse
     {
-        $cita = $this->service->confirmar($token);
+        try {
+            $cita = $this->service->confirmar($token);
+        } catch (ValidationException $e) {
+            if ($request->expectsJson()) {
+                throw $e;
+            }
+
+            return $this->redirigirConfirmacion('ya_confirmada');
+        } catch (HttpExceptionInterface $e) {
+            if ($request->expectsJson()) {
+                throw $e;
+            }
+
+            $estado = $e->getStatusCode() === 410 ? 'expirada' : 'invalida';
+
+            return $this->redirigirConfirmacion($estado);
+        }
+
+        if (! $request->expectsJson()) {
+            return $this->redirigirConfirmacion('confirmada');
+        }
 
         return response()->json([
             'message' => 'Reserva confirmada correctamente.',
-            'data' => new CitaResource($cita),
+            'data' => new CitaPublicaResource($cita),
         ]);
+    }
+
+    protected function redirigirConfirmacion(string $estado): RedirectResponse
+    {
+        $url = rtrim((string) config('blackhound.frontend_url'), '/').'/reserva/confirmada';
+
+        return redirect()->away($url.'?'.http_build_query(['estado' => $estado]));
     }
 }

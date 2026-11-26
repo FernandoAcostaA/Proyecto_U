@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Empleado;
 use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -47,5 +48,34 @@ class LoginTest extends TestCase
             'email' => $this->email,
             'password' => 'incorrecta',
         ])->assertStatus(401);
+    }
+
+    public function test_barbero_inactivo_no_puede_iniciar_sesion(): void
+    {
+        $rol = Rol::firstOrCreate([
+            'nombre' => Rol::TRABAJADOR,
+        ], [
+            'descripcion' => 'Barbero',
+        ]);
+
+        $usuario = Usuario::create([
+            'email' => 'barbero-inactivo@test.com',
+            'password' => Hash::make('secret123'),
+            'rol_id' => $rol->id,
+        ]);
+
+        Empleado::create([
+            'usuario_id' => $usuario->id,
+            'nombre' => 'Barbero Inactivo',
+            'fecha_ingreso' => now()->subMonth()->toDateString(),
+            'activo' => false,
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $usuario->email,
+            'password' => 'secret123',
+        ])->assertStatus(401);
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 }

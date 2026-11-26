@@ -22,7 +22,6 @@ class ServicioResource extends JsonResource
             'calificacion_promedio' => $this->calificacionPromedio(),
             'total_calificaciones' => $this->totalCalificaciones(),
             'empleados' => EmpleadoResource::collection($this->whenLoaded('empleados')),
-            'productos' => ProductoResource::collection($this->whenLoaded('productos')),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

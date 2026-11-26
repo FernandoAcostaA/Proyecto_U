@@ -67,4 +67,12 @@ class SanctumTest extends TestCase
             ->getJson('/api/v1/me')
             ->assertStatus(401);
     }
+
+    public function test_token_invalido_sin_accept_json_devuelve_401(): void
+    {
+        $this->withHeader('Authorization', 'Bearer token-invalido')
+            ->get('/api/v1/me')
+            ->assertStatus(401)
+            ->assertJsonPath('message', 'No autenticado.');
+    }
 }

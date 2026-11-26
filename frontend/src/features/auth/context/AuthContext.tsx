@@ -1,0 +1,117 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+import { tokenStorage } from '@/shared/api/client'
+import type { Usuario } from '@/shared/types'
+import { authApi } from '@/features/auth/api'
+import type { LoginPayload, RegisterPayload } from '@/features/auth/types'
+
+type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
+
+interface AuthContextValue {
+  user: Usuario | null
+  status: AuthStatus
+  login: (payload: LoginPayload) => Promise<Usuario>
+  register: (payload: RegisterPayload) => Promise<Usuario>
+  logout: () => Promise<void>
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<Usuario | null>(null)
+  const [status, setStatus] = useState<AuthStatus>(
+    tokenStorage.get() ? 'loading' : 'anonymous',
+  )
+
+  useEffect(() => {
+    const token = tokenStorage.get()
+
+    if (!token) {
+      setStatus('anonymous')
+      return
+    }
+
+    let active = true
+
+    authApi
+      .me()
+      .then(({ usuario }) => {
+        if (!active) return
+        setUser(usuario)
+        setStatus('authenticated')
+      })
+      .catch(() => {
+        if (!active) return
+        tokenStorage.clear()
+        setUser(null)
+        setStatus('anonymous')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const onSessionExpired = () => {
+      setUser(null)
+      setStatus('anonymous')
+    }
+
+    window.addEventListener('blackhound:session-expired', onSessionExpired)
+    return () => window.removeEventListener('blackhound:session-expired', onSessionExpired)
+  }, [])
+
+  const login = useCallback(async (payload: LoginPayload) => {
+    const response = await authApi.login(payload)
+    tokenStorage.set(response.token)
+    setUser(response.usuario)
+    setStatus('authenticated')
+    return response.usuario
+  }, [])
+
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const response = await authApi.register(payload)
+    const usuario = { ...response.usuario, cliente: response.cliente }
+    tokenStorage.set(response.token)
+    setUser(usuario)
+    setStatus('authenticated')
+    return usuario
+  }, [])
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout()
+    } catch {
+      tokenStorage.clear()
+    } finally {
+      tokenStorage.clear()
+      setUser(null)
+      setStatus('anonymous')
+    }
+  }, [])
+
+  const value = useMemo(
+    () => ({ user, status, login, register, logout }),
+    [user, status, login, register, logout],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext)
+
+  if (!context) {
+    throw new Error('useAuth debe usarse dentro de AuthProvider')
+  }
+
+  return context
+}

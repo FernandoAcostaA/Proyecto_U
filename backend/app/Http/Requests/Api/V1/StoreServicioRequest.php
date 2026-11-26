@@ -24,9 +24,6 @@ class StoreServicioRequest extends FormRequest
             'porcentaje_comision' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'empleados' => ['sometimes', 'array'],
             'empleados.*' => ['integer', 'exists:empleados,id'],
-            'productos' => ['sometimes', 'array'],
-            'productos.*.producto_id' => ['required', 'integer', 'exists:productos,id'],
-            'productos.*.cantidad_usada' => ['required', 'integer', 'min:1'],
         ];
     }
 }

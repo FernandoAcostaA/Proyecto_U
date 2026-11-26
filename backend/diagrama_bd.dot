@@ -53,31 +53,11 @@ digraph Blackhound {
             <tr><td bgcolor="#e15759"><font color="white"><b>SERVICIOS</b></font></td></tr>
             <tr><td align="left" port="id"><u>id</u>: bigint [PK]</td></tr>
             <tr><td align="left">nombre: varchar</td></tr>
+            <tr><td align="left">descripcion: text (null)</td></tr>
             <tr><td align="left">duracion_min: integer</td></tr>
             <tr><td align="left">precio: numeric</td></tr>
+            <tr><td align="left">imagen: varchar (null)</td></tr>
             <tr><td align="left">porcentaje_comision: numeric</td></tr>
-        </table>
-    >];
-
-    /* ================= PRODUCTOS ================= */
-    productos [label=<
-        <table border="1" cellborder="0" cellspacing="0" cellpadding="3">
-            <tr><td bgcolor="#76b7b2"><font color="white"><b>PRODUCTOS</b></font></td></tr>
-            <tr><td align="left" port="id"><u>id</u>: bigint [PK]</td></tr>
-            <tr><td align="left">proveedor_id: bigint (FK)</td></tr>
-            <tr><td align="left">nombre: varchar</td></tr>
-            <tr><td align="left">stock_actual: integer</td></tr>
-            <tr><td align="left">stock_minimo: integer</td></tr>
-        </table>
-    >];
-
-    /* ================= PROVEEDORES ================= */
-    proveedores [label=<
-        <table border="1" cellborder="0" cellspacing="0" cellpadding="3">
-            <tr><td bgcolor="#9c755f"><font color="white"><b>PROVEEDORES</b></font></td></tr>
-            <tr><td align="left" port="id"><u>id</u>: bigint [PK]</td></tr>
-            <tr><td align="left">nombre: varchar</td></tr>
-            <tr><td align="left">telefono: varchar</td></tr>
         </table>
     >];
 
@@ -90,6 +70,9 @@ digraph Blackhound {
             <tr><td align="left">nombre: varchar</td></tr>
             <tr><td align="left">telefono: varchar (unico)</td></tr>
             <tr><td align="left">email: varchar</td></tr>
+            <tr><td align="left">consentimiento_aceptado: boolean</td></tr>
+            <tr><td align="left">consentimiento_en: timestamp (null)</td></tr>
+            <tr><td align="left">consentimiento_version: varchar (null)</td></tr>
         </table>
     >];
 
@@ -119,6 +102,9 @@ digraph Blackhound {
             <tr><td align="left">cita_id: bigint (FK)</td></tr>
             <tr><td align="left">empleado_id: bigint (FK)</td></tr>
             <tr><td align="left">monto: numeric</td></tr>
+            <tr><td align="left">porcentaje_barbero: numeric</td></tr>
+            <tr><td align="left">porcentaje_barberia: numeric</td></tr>
+            <tr><td align="left">monto_barberia: numeric</td></tr>
             <tr><td align="left">estado_pago: varchar</td></tr>
         </table>
     >];
@@ -130,7 +116,7 @@ digraph Blackhound {
             <tr><td align="left" port="id"><u>id</u>: bigint [PK]</td></tr>
             <tr><td align="left">cita_id: bigint (FK)</td></tr>
             <tr><td align="left">monto: numeric</td></tr>
-            <tr><td align="left">metodo: varchar (efectivo/tarjeta)</td></tr>
+            <tr><td align="left">metodo: varchar (efectivo/tarjeta/transferencia/qr/otro)</td></tr>
             <tr><td align="left">estado: varchar (pagado/reembolsado)</td></tr>
             <tr><td align="left">pagado_en: timestamp</td></tr>
         </table>
@@ -148,28 +134,28 @@ digraph Blackhound {
         </table>
     >];
 
-    /* ================= MOVIMIENTOS STOCK ================= */
-    movimientos [label=<
-        <table border="1" cellborder="0" cellspacing="0" cellpadding="3">
-            <tr><td bgcolor="#c7c7c7"><font color="black"><b>MOVIMIENTOS_STOCK</b></font></td></tr>
-            <tr><td align="left" port="id"><u>id</u>: bigint [PK]</td></tr>
-            <tr><td align="left">producto_id: bigint (FK)</td></tr>
-            <tr><td align="left">cita_id: bigint (FK)</td></tr>
-            <tr><td align="left">tipo: varchar (entrada/salida)</td></tr>
-            <tr><td align="left">cantidad: integer</td></tr>
-        </table>
-    >];
-
     /* ================= RECORDATORIOS ================= */
     recordatorios [label=<
         <table border="1" cellborder="0" cellspacing="0" cellpadding="3">
             <tr><td bgcolor="#ffbb78"><font color="black"><b>RECORDATORIOS</b></font></td></tr>
             <tr><td align="left" port="id"><u>id</u>: bigint [PK]</td></tr>
             <tr><td align="left">cita_id: bigint (FK)</td></tr>
-            <tr><td align="left">canal: varchar</td></tr>
+            <tr><td align="left">tipo: varchar (confirmacion/recordatorio/verificacion)</td></tr>
+            <tr><td align="left">canal: varchar (email/whatsapp)</td></tr>
+            <tr><td align="left">destino: varchar (null)</td></tr>
+            <tr><td align="left">proveedor: varchar (null)</td></tr>
+            <tr><td align="left">costo_estimado: numeric</td></tr>
+            <tr><td align="left">asunto: varchar (null)</td></tr>
+            <tr><td align="left">mensaje: text (null)</td></tr>
+            <tr><td align="left">error: text (null)</td></tr>
+            <tr><td align="left">id_externo: varchar (null)</td></tr>
+            <tr><td align="left">respuesta_token: varchar (unico, null)</td></tr>
             <tr><td align="left">fecha_envio_programada: timestamp</td></tr>
-            <tr><td align="left">fecha_envio_real: timestamp</td></tr>
-            <tr><td align="left">estado: varchar</td></tr>
+            <tr><td align="left">fecha_envio_real: timestamp (null)</td></tr>
+            <tr><td align="left">respondido_en: timestamp (null)</td></tr>
+            <tr><td align="left">respuesta: varchar (null)</td></tr>
+            <tr><td align="left">estado: varchar (pendiente/enviado/error/cancelado)</td></tr>
+            <tr><td align="left">metadata: jsonb (null)</td></tr>
         </table>
     >];
 
@@ -199,21 +185,48 @@ digraph Blackhound {
         </table>
     >];
 
+    /* ================= CIERRES DE CAJA ================= */
+    cierres_caja [label=<
+        <table border="1" cellborder="0" cellspacing="0" cellpadding="3">
+            <tr><td bgcolor="#17becf"><font color="white"><b>CIERRES_CAJA</b></font></td></tr>
+            <tr><td align="left" port="id"><u>id</u>: bigint [PK]</td></tr>
+            <tr><td align="left">fecha: date (unico)</td></tr>
+            <tr><td align="left">cantidad_pagos: integer</td></tr>
+            <tr><td align="left">cantidad_citas: integer</td></tr>
+            <tr><td align="left">total_cobrado: numeric</td></tr>
+            <tr><td align="left">total_comisiones: numeric</td></tr>
+            <tr><td align="left">total_barberia: numeric</td></tr>
+            <tr><td align="left">total_pendiente_comisiones: numeric</td></tr>
+            <tr><td align="left">detalle: jsonb (null)</td></tr>
+            <tr><td align="left">notas: text (null)</td></tr>
+            <tr><td align="left">cerrado_por: bigint (FK, null)</td></tr>
+        </table>
+    >];
+
+    /* ================= QR DE COBRO ================= */
+    qr_cobros [label=<
+        <table border="1" cellborder="0" cellspacing="0" cellpadding="3">
+            <tr><td bgcolor="#bcbd22"><font color="white"><b>QR_COBROS</b></font></td></tr>
+            <tr><td align="left" port="id"><u>id</u>: bigint [PK]</td></tr>
+            <tr><td align="left">cita_id: bigint (FK)</td></tr>
+            <tr><td align="left">pago_id: bigint (FK, null)</td></tr>
+            <tr><td align="left">referencia: varchar (unico)</td></tr>
+            <tr><td align="left">payload: text</td></tr>
+            <tr><td align="left">monto: numeric</td></tr>
+            <tr><td align="left">estado: varchar (pendiente/confirmado/expirado/anulado)</td></tr>
+            <tr><td align="left">expira_en: timestamp (null)</td></tr>
+            <tr><td align="left">confirmado_en: timestamp (null)</td></tr>
+            <tr><td align="left">confirmado_por: bigint (FK, null)</td></tr>
+            <tr><td align="left">metadata: jsonb (null)</td></tr>
+        </table>
+    >];
+
     /* ================= PIVOTES ================= */
     serv_emp [label=<
         <table border="1" cellborder="0" cellspacing="0" cellpadding="3">
             <tr><td bgcolor="#d4b106"><font color="white"><b>SERVICIO_EMPLEADO</b></font></td></tr>
             <tr><td align="left">servicio_id: bigint [PK, FK]</td></tr>
             <tr><td align="left">empleado_id: bigint [PK, FK]</td></tr>
-        </table>
-    >];
-
-    serv_prod [label=<
-        <table border="1" cellborder="0" cellspacing="0" cellpadding="3">
-            <tr><td bgcolor="#d4b106"><font color="white"><b>SERVICIO_PRODUCTO</b></font></td></tr>
-            <tr><td align="left">servicio_id: bigint [PK, FK]</td></tr>
-            <tr><td align="left">producto_id: bigint [PK, FK]</td></tr>
-            <tr><td align="left">cantidad_usada: integer</td></tr>
         </table>
     >];
 
@@ -235,17 +248,15 @@ digraph Blackhound {
     citas -> pagos [dir=none, style=dashed, taillabel="1", headlabel="1"];
     citas -> calificaciones [dir=none, style=dashed, taillabel="1", headlabel="1"];
     citas -> recordatorios [dir=none, taillabel="1", headlabel="*"];
-    citas -> movimientos [dir=none, taillabel="1", headlabel="*"];
+    citas -> qr_cobros [dir=none, taillabel="1", headlabel="*"];
+    pagos -> qr_cobros [dir=none, taillabel="1", headlabel="*"];
+
+    usuarios -> cierres_caja [dir=none, taillabel="1", headlabel="*"];
+    usuarios -> qr_cobros [dir=none, taillabel="1", headlabel="*"];
 
     empleados -> calificaciones [dir=none, taillabel="1", headlabel="*"];
     servicios -> calificaciones [dir=none, taillabel="1", headlabel="*"];
 
-    proveedores -> productos [dir=none, taillabel="1", headlabel="*"];
-
-    productos -> movimientos [dir=none, taillabel="1", headlabel="*"];
-
     servicios -> serv_emp [dir=none, taillabel="1", headlabel="*"];
     empleados -> serv_emp [dir=none, taillabel="1", headlabel="*"];
-    servicios -> serv_prod [dir=none, taillabel="1", headlabel="*"];
-    productos -> serv_prod [dir=none, taillabel="1", headlabel="*"];
 }

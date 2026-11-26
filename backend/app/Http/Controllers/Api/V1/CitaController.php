@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\AgendaRequest;
 use App\Http\Requests\Api\V1\EstadoCitaRequest;
 use App\Http\Requests\Api\V1\ReprogramarCitaRequest;
 use App\Http\Requests\Api\V1\StoreCitaRequest;
@@ -22,6 +23,55 @@ class CitaController extends Controller
             ->paginate();
 
         return CitaResource::collection($citas)->response();
+    }
+
+    /**
+     * Agenda diaria o semanal, opcionalmente filtrada por barbero.
+     */
+    public function agenda(AgendaRequest $request): JsonResponse
+    {
+        [$desde, $hasta] = $request->rango();
+
+        $citas = Cita::with(['cliente', 'empleado', 'servicio', 'tipoCorte', 'calificacion'])
+            ->whereBetween('fecha_hora_inicio', [$desde, $hasta])
+            ->when($request->empleadoId(), fn ($query, $empleadoId) => $query->where('empleado_id', $empleadoId))
+            ->when($request->estado(), fn ($query, $estado) => $query->where('estado', $estado))
+            ->orderBy('fecha_hora_inicio')
+            ->orderBy('id')
+            ->get();
+
+        $dias = $citas
+            ->groupBy(fn (Cita $cita) => $cita->fecha_hora_inicio->toDateString())
+            ->map(fn ($grupo, $fecha) => [
+                'fecha' => $fecha,
+                'total' => $grupo->count(),
+                'citas' => CitaResource::collection($grupo)->resolve(),
+            ])
+            ->values();
+
+        $porEmpleado = $citas
+            ->groupBy('empleado_id')
+            ->map(function ($grupo) {
+                $empleado = $grupo->first()->empleado;
+
+                return [
+                    'empleado' => [
+                        'id' => $empleado?->id,
+                        'nombre' => $empleado?->nombre,
+                    ],
+                    'total' => $grupo->count(),
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'desde' => $desde->toDateString(),
+            'hasta' => $hasta->toDateString(),
+            'empleado_id' => $request->empleadoId(),
+            'total' => $citas->count(),
+            'dias' => $dias,
+            'por_empleado' => $porEmpleado,
+        ]);
     }
 
     /**

@@ -17,6 +17,7 @@ class EmpleadoResource extends JsonResource
             'foto' => $this->fotoUrl(),
             'comision_base' => $this->comision_base,
             'fecha_ingreso' => $this->fecha_ingreso?->toDateString(),
+            'activo' => (bool) $this->activo,
             'calificacion_promedio' => $this->calificacionPromedio(),
             'total_calificaciones' => $this->totalCalificaciones(),
             'servicios' => ServicioResource::collection($this->whenLoaded('servicios')),

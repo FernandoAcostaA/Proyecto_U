@@ -16,6 +16,7 @@ class UsuarioResource extends JsonResource
             'rol' => $this->rol?->nombre,
             'rol_descripcion' => $this->rol?->descripcion,
             'cliente' => new ClienteResource($this->whenLoaded('cliente')),
+            'empleado' => new EmpleadoResource($this->whenLoaded('empleado')),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

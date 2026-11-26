@@ -51,7 +51,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return response()->json([
-            'usuario' => new UsuarioResource($request->user()->load('rol', 'cliente')),
+            'usuario' => new UsuarioResource($request->user()->load('rol', 'cliente', 'empleado')),
         ]);
     }
 }

@@ -13,7 +13,41 @@ class EmailCanal implements CanalNotificacion
         string $asunto,
         string $mensaje,
     ): ResultadoEnvio {
-        Mail::raw($mensaje, function ($mail) use ($destino, $asunto) {
+        $notificacion->loadMissing('cita.cliente', 'cita.empleado', 'cita.servicio');
+
+        $confirmarUrl = null;
+        $cancelarUrl = null;
+
+        if (
+            $notificacion->tipo === Recordatorio::TIPO_RECORDATORIO
+            && $notificacion->respuesta_token
+        ) {
+            $confirmarUrl = route('publico.citas.notificacion.responder', [
+                'token' => $notificacion->respuesta_token,
+                'accion' => Recordatorio::RESPUESTA_CONFIRMAR,
+            ]);
+
+            $cancelarUrl = route('publico.citas.notificacion.responder', [
+                'token' => $notificacion->respuesta_token,
+                'accion' => Recordatorio::RESPUESTA_CANCELAR,
+            ]);
+
+            $mensaje = trim((string) preg_replace(
+                '/\s*Confirma aqui:\s*\S+\s*Cancela aqui:\s*\S+\s*$/u',
+                '',
+                $mensaje,
+            ));
+        }
+
+        Mail::send('emails.notificacion', [
+            'asunto' => $asunto,
+            'mensaje' => $mensaje,
+            'notificacion' => $notificacion,
+            'cita' => $notificacion->cita,
+            'esRecordatorio' => $notificacion->tipo === Recordatorio::TIPO_RECORDATORIO,
+            'confirmarUrl' => $confirmarUrl,
+            'cancelarUrl' => $cancelarUrl,
+        ], function ($mail) use ($destino, $asunto) {
             $mail->to($destino)->subject($asunto);
         });
 

@@ -108,11 +108,11 @@ class QrCobroService
                 'metadata' => $metadata,
             ]);
 
-            if ($qr->pago && $qr->pago->estado !== Pago::ESTADO_PAGADO) {
+            if ($qr->pago) {
                 $qr->pago->update([
                     'estado' => Pago::ESTADO_PAGADO,
                     'metodo' => Pago::METODO_QR,
-                    'pagado_en' => now(),
+                    'pagado_en' => $qr->pago->pagado_en ?? now(),
                 ]);
             }
 

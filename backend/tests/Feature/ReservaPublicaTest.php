@@ -2,15 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\EnviarNotificacionJob;
 use App\Models\Cita;
 use App\Models\Cliente;
 use App\Models\Empleado;
 use App\Models\HorarioDisponibilidad;
+use App\Models\Recordatorio;
 use App\Models\Rol;
 use App\Models\Servicio;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -28,7 +31,7 @@ class ReservaPublicaTest extends TestCase
 
         $this->empleado = Empleado::create([
             'nombre' => 'Barbero Test',
-            'telefono' => '900000001',
+            'telefono' => '78000001',
             'comision_base' => 40,
             'fecha_ingreso' => now()->subYear()->toDateString(),
         ]);
@@ -59,6 +62,15 @@ class ReservaPublicaTest extends TestCase
         $response->assertCreated()
             ->assertJsonPath('data.estado', Cita::ESTADO_PENDIENTE_VERIFICACION);
 
+        $data = $response->json('data');
+        $this->assertArrayNotHasKey('cliente', $data);
+
+        foreach (['usuario_id', 'telefono', 'comision_base', 'fecha_ingreso'] as $campo) {
+            $this->assertArrayNotHasKey($campo, $data['empleado']);
+        }
+
+        $this->assertArrayNotHasKey('porcentaje_comision', $data['servicio']);
+
         $token = $response->json('verificacion.token');
         $citaId = $response->json('data.id');
 
@@ -76,6 +88,54 @@ class ReservaPublicaTest extends TestCase
 
         $this->getJson('/api/v1/publico/citas/confirmar/'.$token)
             ->assertNotFound();
+    }
+
+    public function test_confirmacion_envia_whatsapp_con_prefijo_boliviano(): void
+    {
+        Queue::fake();
+
+        $response = $this->postJson('/api/v1/publico/citas', [
+            ...$this->payload(10),
+            'telefono' => '+591 78138207',
+        ])->assertCreated();
+
+        $token = $response->json('verificacion.token');
+        $citaId = $response->json('data.id');
+
+        $this->getJson('/api/v1/publico/citas/confirmar/'.$token)
+            ->assertOk()
+            ->assertJsonPath('data.estado', Cita::ESTADO_CONFIRMADA);
+
+        $this->assertDatabaseHas('clientes', [
+            'telefono' => '78138207',
+        ]);
+
+        $confirmacion = Recordatorio::where('cita_id', $citaId)
+            ->where('tipo', Recordatorio::TIPO_CONFIRMACION)
+            ->firstOrFail();
+
+        $this->assertSame(Recordatorio::CANAL_WHATSAPP, $confirmacion->canal);
+        $this->assertSame('78138207', $confirmacion->destino);
+        $this->assertSame(Recordatorio::ESTADO_ENVIADO, $confirmacion->estado);
+        $this->assertStringContainsString('realizada y confirmada', $confirmacion->mensaje);
+        $this->assertStringContainsString('Bs ', $confirmacion->mensaje);
+
+        Queue::assertPushed(EnviarNotificacionJob::class);
+    }
+
+    public function test_enlace_de_confirmacion_redirige_al_frontend_en_navegador(): void
+    {
+        $response = $this->postJson('/api/v1/publico/citas', $this->payload(10));
+
+        $token = $response->json('verificacion.token');
+
+        $response = $this->get('/api/v1/publico/citas/confirmar/'.$token);
+
+        $response->assertRedirect();
+        $this->assertStringContainsString(
+            '/reserva/confirmada?estado=confirmada',
+            (string) $response->headers->get('Location'),
+        );
     }
 
     public function test_token_expirado_devuelve_410_y_cancela_la_reserva(): void
@@ -150,7 +210,7 @@ class ReservaPublicaTest extends TestCase
         $cliente = Cliente::create([
             'usuario_id' => $usuario->id,
             'nombre' => 'Cliente Test',
-            'telefono' => '900000002',
+            'telefono' => '78000002',
             'email' => 'cliente-cancelacion@test.com',
         ]);
 
@@ -177,13 +237,59 @@ class ReservaPublicaTest extends TestCase
         ]);
     }
 
+    public function test_mis_citas_no_expone_datos_internos_del_barbero(): void
+    {
+        $rol = Rol::firstOrCreate([
+            'nombre' => Rol::CLIENTE,
+        ], [
+            'descripcion' => 'Cliente',
+        ]);
+
+        $usuario = Usuario::create([
+            'email' => 'cliente-mis-citas@test.com',
+            'password' => Hash::make('secret123'),
+            'rol_id' => $rol->id,
+        ]);
+
+        $cliente = Cliente::create([
+            'usuario_id' => $usuario->id,
+            'nombre' => 'Cliente Mis Citas',
+            'telefono' => '78000004',
+            'email' => 'cliente-mis-citas@test.com',
+        ]);
+
+        $inicio = now()->addDays(2);
+        Cita::create([
+            'cliente_id' => $cliente->id,
+            'empleado_id' => $this->empleado->id,
+            'servicio_id' => $this->servicio->id,
+            'fecha_hora_inicio' => $inicio,
+            'fecha_hora_fin' => $inicio->copy()->addMinutes(30),
+            'estado' => Cita::ESTADO_CONFIRMADA,
+        ]);
+
+        Sanctum::actingAs($usuario);
+
+        $data = $this->getJson('/api/v1/mis-citas')
+            ->assertOk()
+            ->json('data.0');
+
+        $this->assertArrayNotHasKey('cliente', $data);
+
+        foreach (['usuario_id', 'telefono', 'comision_base', 'fecha_ingreso'] as $campo) {
+            $this->assertArrayNotHasKey($campo, $data['empleado']);
+        }
+
+        $this->assertArrayNotHasKey('porcentaje_comision', $data['servicio']);
+    }
+
     private function payload(int $hora): array
     {
         $inicio = now()->addDays(2)->setTime($hora, 0)->format('Y-m-d H:i:s');
 
         return [
             'nombre' => 'Cliente Publico',
-            'telefono' => '900000003',
+            'telefono' => '78000003',
             'email' => 'cliente-publico@test.com',
             'consentimiento' => true,
             'empleado_id' => $this->empleado->id,

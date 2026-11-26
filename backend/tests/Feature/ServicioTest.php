@@ -18,7 +18,7 @@ class ServicioTest extends TestCase
     {
         $empleado = Empleado::create([
             'nombre' => 'Barbero Test',
-            'telefono' => '900002111',
+            'telefono' => '78002111',
             'comision_base' => 40,
             'fecha_ingreso' => now()->subYear()->toDateString(),
         ]);

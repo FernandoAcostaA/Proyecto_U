@@ -17,6 +17,7 @@ class ClienteResource extends JsonResource
             'consentimiento_aceptado' => $this->consentimiento_aceptado,
             'consentimiento_en' => $this->consentimiento_en?->toIso8601String(),
             'consentimiento_version' => $this->consentimiento_version,
+            'citas_count' => $this->whenCounted('citas'),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

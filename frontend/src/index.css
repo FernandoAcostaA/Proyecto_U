@@ -1,0 +1,66 @@
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #09090b;
+  --color-coal: #111114;
+  --color-smoke: #18181d;
+  --color-line: #2b2b33;
+  --color-muted: #92929f;
+  --color-cream: #f5efe3;
+  --color-gold: #d8a84e;
+  --color-gold-soft: #f0cf8e;
+  --color-success: #5ec48b;
+  --color-danger: #e16b6b;
+  --font-display: 'Bebas Neue', 'Arial Narrow', sans-serif;
+  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-ink text-cream font-sans antialiased;
+    background-image:
+      radial-gradient(circle at 12% 0%, rgb(216 168 78 / 8%), transparent 32rem),
+      radial-gradient(circle at 88% 18%, rgb(240 207 142 / 5%), transparent 28rem);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background-color: rgb(216 168 78 / 30%);
+    color: var(--color-cream);
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='time']::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    opacity: 0.55;
+    cursor: pointer;
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    opacity: 0.45;
+  }
+}
+
+@layer utilities {
+  .bg-grid {
+    background-image:
+      linear-gradient(rgb(255 255 255 / 3.5%) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 3.5%) 1px, transparent 1px);
+    background-size: 42px 42px;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+}

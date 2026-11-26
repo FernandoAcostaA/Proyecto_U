@@ -26,8 +26,11 @@ digraph Arquitectura {
         "AuthService" [fillcolor="#D5F5E3"];
         "DisponibilidadService" [fillcolor="#D5F5E3"];
         "CitaService" [fillcolor="#D5F5E3"];
-        "StockService" [fillcolor="#D5F5E3"];
-        "RecordatorioService" [fillcolor="#D5F5E3"];
+        "PagoService" [fillcolor="#D5F5E3"];
+        "NotificacionService" [fillcolor="#D5F5E3"];
+        "QrCobroService" [fillcolor="#D5F5E3"];
+        "CierreCajaService" [fillcolor="#D5F5E3"];
+        "ReporteService" [fillcolor="#D5F5E3"];
         "CalificacionService" [fillcolor="#D5F5E3"];
         "ReservaPublicaService" [fillcolor="#D5F5E3"];
     }
@@ -40,9 +43,10 @@ digraph Arquitectura {
 
     subgraph cluster_jobs {
         label="COLA / PROCESOS ASINCRONOS" ; style="rounded,dashed" ; color="#777777";
-        "EnviarRecordatorioJob" [fillcolor="#E8DAEF"];
+        "EnviarNotificacionJob" [fillcolor="#E8DAEF"];
         "queue:work (worker)" [fillcolor="#E8DAEF"];
-        "WhatsApp simulada (Log)" [fillcolor="#E8DAEF"];
+        "EmailCanal / WhatsAppCanal" [fillcolor="#E8DAEF"];
+        "notificaciones:procesar (scheduler)" [fillcolor="#E8DAEF"];
         "reservas:expirar (scheduler)" [fillcolor="#E8DAEF"];
     }
 
@@ -54,24 +58,31 @@ digraph Arquitectura {
     "Controllers  Api\\V1\\*" -> "AuthService" [label=" delega "];
     "Controllers  Api\\V1\\*" -> "DisponibilidadService";
     "Controllers  Api\\V1\\*" -> "CitaService";
-    "Controllers  Api\\V1\\*" -> "StockService";
-    "Controllers  Api\\V1\\*" -> "RecordatorioService";
+    "Controllers  Api\\V1\\*" -> "PagoService";
+    "Controllers  Api\\V1\\*" -> "NotificacionService";
+    "Controllers  Api\\V1\\*" -> "QrCobroService";
+    "Controllers  Api\\V1\\*" -> "CierreCajaService";
+    "Controllers  Api\\V1\\*" -> "ReporteService";
     "Controllers  Api\\V1\\*" -> "CalificacionService";
     "Controllers  Api\\V1\\*" -> "ReservaPublicaService";
 
     "AuthService" -> "Modelos Eloquent";
     "DisponibilidadService" -> "Modelos Eloquent";
     "CitaService" -> "Modelos Eloquent";
-    "StockService" -> "Modelos Eloquent";
-    "RecordatorioService" -> "Modelos Eloquent";
+    "PagoService" -> "Modelos Eloquent";
+    "NotificacionService" -> "Modelos Eloquent";
+    "QrCobroService" -> "Modelos Eloquent";
+    "CierreCajaService" -> "Modelos Eloquent";
+    "ReporteService" -> "Modelos Eloquent";
     "CalificacionService" -> "Modelos Eloquent";
     "ReservaPublicaService" -> "Modelos Eloquent";
     "Modelos Eloquent" -> "PostgreSQL  glamstock" [label=" SQL "];
 
-    "RecordatorioService" -> "EnviarRecordatorioJob" [label=" dispatch "];
-    "EnviarRecordatorioJob" -> "queue:work (worker)" [label=" cola jobs "];
-    "queue:work (worker)" -> "WhatsApp simulada (Log)";
+    "NotificacionService" -> "EnviarNotificacionJob" [label=" dispatch "];
+    "EnviarNotificacionJob" -> "queue:work (worker)" [label=" cola jobs "];
+    "queue:work (worker)" -> "EmailCanal / WhatsAppCanal";
     "queue:work (worker)" -> "PostgreSQL  glamstock" [style=dotted];
+    "notificaciones:procesar (scheduler)" -> "EnviarNotificacionJob" [style=dotted, label=" reintenta pendientes "];
     "reservas:expirar (scheduler)" -> "PostgreSQL  glamstock" [style=dotted, label=" cancela vencidas "];
-    "PostgreSQL  glamstock" -> "EnviarRecordatorioJob" [style=dotted, dir=back, label=" registro estado "];
+    "PostgreSQL  glamstock" -> "EnviarNotificacionJob" [style=dotted, dir=back, label=" registro estado "];
 }

@@ -14,7 +14,7 @@ class ServicioController extends Controller
 {
     public function index(): JsonResponse
     {
-        $servicios = Servicio::with(['empleados', 'productos'])
+        $servicios = Servicio::with('empleados')
             ->withAvg('calificaciones', 'estrellas')
             ->withCount('calificaciones')
             ->latest()
@@ -25,7 +25,7 @@ class ServicioController extends Controller
 
     public function store(StoreServicioRequest $request): JsonResponse
     {
-        $data = $request->safe()->except(['empleados', 'productos', 'imagen']);
+        $data = $request->safe()->except(['empleados', 'imagen']);
 
         if ($request->hasFile('imagen')) {
             $data['imagen'] = $request->file('imagen')->store('servicios', 'public');
@@ -35,10 +35,6 @@ class ServicioController extends Controller
 
         if ($request->filled('empleados')) {
             $servicio->empleados()->sync($request->input('empleados'));
-        }
-
-        if ($request->filled('productos')) {
-            $this->reemplazarProductos($servicio, $request->input('productos'));
         }
 
         return (new ServicioResource($this->cargar($servicio)))->response()->setStatusCode(201);
@@ -51,7 +47,7 @@ class ServicioController extends Controller
 
     public function update(StoreServicioRequest $request, Servicio $servicio): JsonResponse
     {
-        $data = $request->safe()->except(['empleados', 'productos', 'imagen']);
+        $data = $request->safe()->except(['empleados', 'imagen']);
 
         if ($request->hasFile('imagen')) {
             if ($servicio->imagen) {
@@ -65,10 +61,6 @@ class ServicioController extends Controller
 
         if ($request->filled('empleados')) {
             $servicio->empleados()->sync($request->input('empleados'));
-        }
-
-        if ($request->filled('productos')) {
-            $this->reemplazarProductos($servicio, $request->input('productos'));
         }
 
         return (new ServicioResource($this->cargar($servicio)))->response();
@@ -100,38 +92,10 @@ class ServicioController extends Controller
         return (new ServicioResource($this->cargar($servicio)))->response();
     }
 
-    /**
-     * Define qué productos consume el servicio y en qué cantidad.
-     */
-    public function syncProductos(Request $request, Servicio $servicio): JsonResponse
-    {
-        $request->validate([
-            'productos' => ['required', 'array'],
-            'productos.*.producto_id' => ['required', 'integer', 'exists:productos,id'],
-            'productos.*.cantidad_usada' => ['required', 'integer', 'min:1'],
-        ]);
-
-        $this->reemplazarProductos($servicio, $request->input('productos'));
-
-        return (new ServicioResource($this->cargar($servicio)))->response();
-    }
-
     protected function cargar(Servicio $servicio): Servicio
     {
-        return $servicio->load(['empleados', 'productos'])
+        return $servicio->load('empleados')
             ->loadAvg('calificaciones', 'estrellas')
             ->loadCount('calificaciones');
-    }
-
-    protected function reemplazarProductos(Servicio $servicio, array $productos): void
-    {
-        $pivot = [];
-        foreach ($productos as $producto) {
-            $pivot[$producto['producto_id']] = [
-                'cantidad_usada' => $producto['cantidad_usada'],
-            ];
-        }
-
-        $servicio->productos()->sync($pivot);
     }
 }

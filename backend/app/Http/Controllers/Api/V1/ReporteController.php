@@ -75,15 +75,6 @@ class ReporteController extends Controller
         );
     }
 
-    public function stock(ReporteFechasRequest $request): JsonResponse
-    {
-        $rango = $request->rango();
-
-        return response()->json(
-            $this->reportes->stock($rango['desde'], $rango['hasta'])
-        );
-    }
-
     public function dashboard(ReporteFechasRequest $request): JsonResponse
     {
         $rango = $request->rango();

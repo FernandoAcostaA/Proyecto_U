@@ -29,7 +29,6 @@ digraph Modelo_base_datos {
   horarios_disponibilidad [label="{horario_disponibilidad|+ id\l+ empleado_id\l+ dia_semana\l+ hora_inicio\l+ hora_fin\l}"];
   servicios [label="{servicio|+ id\l+ nombre\l+ descripcion\l+ duracion_min\l+ precio\l+ imagen\l+ porcentaje_comision\l}"];
   servicio_empleado [label="{servicio_empleado|+ empleado_id\l+ servicio_id\l}"];
-  servicio_producto [label="{servicio_producto|+ servicio_id\l+ producto_id\l+ cantidad_usada\l}"];
   citas [label="{cita|+ id\l+ cliente_id\l+ empleado_id\l+ servicio_id\l+ tipo_corte_id\l+ fecha_hora_inicio\l+ fecha_hora_fin\l+ estado\l+ verificacion_token\l+ verificacion_expira_en\l+ calificacion_token\l}"];
   pagos [label="{pago|+ id\l+ cita_id\l+ monto\l+ metodo\l+ estado\l+ pagado_en\l}"];
   comisiones [label="{comision|+ id\l+ cita_id\l+ empleado_id\l+ monto\l+ porcentaje_barbero\l+ porcentaje_barberia\l+ monto_barberia\l+ estado_pago\l}"];
@@ -37,9 +36,6 @@ digraph Modelo_base_datos {
   recordatorios [label="{recordatorio|+ id\l+ cita_id\l+ tipo\l+ canal\l+ destino\l+ proveedor\l+ costo_estimado\l+ asunto\l+ mensaje\l+ fecha_envio_programada\l+ fecha_envio_real\l+ estado\l+ respuesta_token\l+ respondido_en\l+ respuesta\l}"];
   qr_cobros [label="{qr_cobro|+ id\l+ cita_id\l+ pago_id\l+ referencia\l+ payload\l+ monto\l+ estado\l+ expira_en\l+ confirmado_en\l+ confirmado_por\l}"];
   cierres_caja [label="{cierre_caja|+ id\l+ fecha\l+ cantidad_pagos\l+ cantidad_citas\l+ total_cobrado\l+ total_comisiones\l+ total_barberia\l+ total_pendiente_comisiones\l+ cerrado_por\l}"];
-  movimientos_stock [label="{movimiento_stock|+ id\l+ producto_id\l+ cita_id\l+ tipo\l+ cantidad\l}"];
-  productos [label="{producto|+ id\l+ proveedor_id\l+ nombre\l+ stock_actual\l+ stock_minimo\l}"];
-  proveedores [label="{proveedor|+ id\l+ nombre\l+ telefono\l}"];
   tipos_corte [label="{tipo_corte|+ id\l+ nombre\l+ descripcion\l+ imagen\l+ activo\l}"];
 
   roles -> usuarios [label="1 : 0..*"];
@@ -57,15 +53,10 @@ digraph Modelo_base_datos {
   pagos -> qr_cobros [label="1 : 0..1"];
   usuarios -> cierres_caja [label="1 : 0..*"];
   usuarios -> qr_cobros [label="1 : 0..*"];
-  citas -> movimientos_stock [label="1 : 0..*"];
-  productos -> movimientos_stock [label="1 : 0..*"];
-  proveedores -> productos [label="1 : 0..*"];
   empleados -> horarios_disponibilidad [label="1 : 0..*"];
   empleados -> comisiones [label="1 : 0..*"];
   empleados -> calificaciones [label="1 : 0..*"];
   servicios -> calificaciones [label="1 : 0..*"];
   servicios -> servicio_empleado [label="1 : 0..*"];
   empleados -> servicio_empleado [label="1 : 0..*"];
-  servicios -> servicio_producto [label="1 : 0..*"];
-  productos -> servicio_producto [label="1 : 0..*"];
 }

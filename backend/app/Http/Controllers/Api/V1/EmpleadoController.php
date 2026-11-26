@@ -13,11 +13,12 @@ use Illuminate\Support\Facades\Storage;
 
 class EmpleadoController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $empleados = Empleado::with(['servicios', 'horariosDisponibilidad'])
             ->withAvg('calificaciones', 'estrellas')
             ->withCount('calificaciones')
+            ->when($request->has('activo'), fn ($query) => $query->where('activo', $request->boolean('activo')))
             ->latest()
             ->paginate();
 
@@ -28,12 +29,12 @@ class EmpleadoController extends Controller
     {
         $empleado = Empleado::create($request->safe()->except(['servicios', 'horarios']));
 
-        if ($request->filled('servicios')) {
-            $empleado->servicios()->sync($request->input('servicios'));
+        if ($request->has('servicios')) {
+            $empleado->servicios()->sync($request->input('servicios', []));
         }
 
-        if ($request->filled('horarios')) {
-            $this->reemplazarHorarios($empleado, $request->input('horarios'));
+        if ($request->has('horarios')) {
+            $this->reemplazarHorarios($empleado, $request->input('horarios', []));
         }
 
         return (new EmpleadoResource($this->cargar($empleado)))->response()->setStatusCode(201);
@@ -48,12 +49,16 @@ class EmpleadoController extends Controller
     {
         $empleado->update($request->safe()->except(['servicios', 'horarios']));
 
-        if ($request->filled('servicios')) {
-            $empleado->servicios()->sync($request->input('servicios'));
+        if ($request->has('activo') && ! $request->boolean('activo')) {
+            $empleado->usuario?->tokens()->delete();
         }
 
-        if ($request->filled('horarios')) {
-            $this->reemplazarHorarios($empleado, $request->input('horarios'));
+        if ($request->has('servicios')) {
+            $empleado->servicios()->sync($request->input('servicios', []));
+        }
+
+        if ($request->has('horarios')) {
+            $this->reemplazarHorarios($empleado, $request->input('horarios', []));
         }
 
         return (new EmpleadoResource($this->cargar($empleado)))->response();
@@ -98,10 +103,41 @@ class EmpleadoController extends Controller
         return (new EmpleadoResource($this->cargar($empleado)))->response();
     }
 
+    public function miPerfil(Request $request): JsonResponse
+    {
+        $empleado = $request->user()->empleado()->firstOrFail();
+
+        return (new EmpleadoResource($this->cargar($empleado)))->response();
+    }
+
     /**
      * Sube o reemplaza la foto del barbero (multipart/form-data, campo "foto").
      */
     public function subirFoto(Request $request, Empleado $empleado): JsonResponse
+    {
+        return $this->guardarFoto($request, $empleado);
+    }
+
+    public function eliminarFoto(Empleado $empleado): JsonResponse
+    {
+        return $this->quitarFoto($empleado);
+    }
+
+    public function subirMiFoto(Request $request): JsonResponse
+    {
+        $empleado = $request->user()->empleado()->firstOrFail();
+
+        return $this->guardarFoto($request, $empleado);
+    }
+
+    public function eliminarMiFoto(Request $request): JsonResponse
+    {
+        $empleado = $request->user()->empleado()->firstOrFail();
+
+        return $this->quitarFoto($empleado);
+    }
+
+    protected function guardarFoto(Request $request, Empleado $empleado): JsonResponse
     {
         $request->validate([
             'foto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
@@ -118,7 +154,7 @@ class EmpleadoController extends Controller
         return (new EmpleadoResource($this->cargar($empleado)))->response();
     }
 
-    public function eliminarFoto(Empleado $empleado): JsonResponse
+    protected function quitarFoto(Empleado $empleado): JsonResponse
     {
         if ($empleado->foto) {
             Storage::disk('public')->delete($empleado->foto);

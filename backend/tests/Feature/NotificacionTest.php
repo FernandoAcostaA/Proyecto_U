@@ -6,7 +6,11 @@ use App\Models\Cita;
 use App\Models\Cliente;
 use App\Models\Recordatorio;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 class NotificacionTest extends TestCase
@@ -22,7 +26,7 @@ class NotificacionTest extends TestCase
         Sanctum::actingAs($this->admin);
     }
 
-    public function test_crear_cita_genera_confirmacion_y_recordatorio_por_email(): void
+    public function test_crear_cita_genera_confirmacion_por_whatsapp_y_recordatorio_por_email(): void
     {
         $response = $this->postJson('/api/v1/citas', $this->payload())
             ->assertCreated();
@@ -35,26 +39,102 @@ class NotificacionTest extends TestCase
             ->where('tipo', Recordatorio::TIPO_CONFIRMACION)
             ->firstOrFail();
 
-        $this->assertSame(Recordatorio::CANAL_EMAIL, $confirmacion->canal);
-        $this->assertSame('cliente-agenda@test.com', $confirmacion->destino);
+        $this->assertSame(Recordatorio::CANAL_WHATSAPP, $confirmacion->canal);
+        $this->assertSame('78002802', $confirmacion->destino);
         $this->assertSame(Recordatorio::ESTADO_ENVIADO, $confirmacion->estado);
-        $this->assertSame('array', $confirmacion->proveedor);
+        $this->assertSame('simulado', $confirmacion->proveedor);
 
         $recordatorio = Recordatorio::where('cita_id', $citaId)
             ->where('tipo', Recordatorio::TIPO_RECORDATORIO)
             ->firstOrFail();
 
+        $this->assertSame(Recordatorio::CANAL_EMAIL, $recordatorio->canal);
+        $this->assertSame('cliente-agenda@test.com', $recordatorio->destino);
         $this->assertNotNull($recordatorio->respuesta_token);
         $this->assertSame(Recordatorio::ESTADO_ENVIADO, $recordatorio->estado);
+        $this->assertSame('array', $recordatorio->proveedor);
         $this->assertStringContainsString('/confirmar', $recordatorio->mensaje);
         $this->assertStringContainsString('/cancelar', $recordatorio->mensaje);
+    }
+
+    public function test_recordatorio_en_email_incluye_botones_de_aceptar_y_cancelar(): void
+    {
+        $citaId = $this->postJson('/api/v1/citas', $this->payload())->json('data.id');
+
+        $recordatorio = Recordatorio::where('cita_id', $citaId)
+            ->where('tipo', Recordatorio::TIPO_RECORDATORIO)
+            ->firstOrFail();
+
+        $this->artisan('notificaciones:procesar')->assertSuccessful();
+
+        $transport = Mail::getSymfonyTransport();
+        $this->assertInstanceOf(ArrayTransport::class, $transport);
+
+        $mensaje = $transport->messages()->last()->getOriginalMessage();
+        $this->assertInstanceOf(Email::class, $mensaje);
+
+        $html = (string) $mensaje->getHtmlBody();
+        $confirmar = route('publico.citas.notificacion.responder', [
+            'token' => $recordatorio->respuesta_token,
+            'accion' => Recordatorio::RESPUESTA_CONFIRMAR,
+        ]);
+        $cancelar = route('publico.citas.notificacion.responder', [
+            'token' => $recordatorio->respuesta_token,
+            'accion' => Recordatorio::RESPUESTA_CANCELAR,
+        ]);
+
+        $this->assertStringContainsString('ACEPTAR CITA', $html);
+        $this->assertStringContainsString('CANCELAR CITA', $html);
+        $this->assertStringContainsString($confirmar, $html);
+        $this->assertStringContainsString($cancelar, $html);
+    }
+
+    public function test_confirmacion_usa_whatsapp_business_cloud_cuando_esta_configurado(): void
+    {
+        config([
+            'blackhound.whatsapp.driver' => 'cloud',
+            'blackhound.whatsapp.token' => 'test-token',
+            'blackhound.whatsapp.phone_number_id' => '123456789',
+            'blackhound.whatsapp.api_version' => 'v23.0',
+            'blackhound.whatsapp.default_country_code' => '591',
+        ]);
+
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'messages' => [['id' => 'wamid.test']],
+            ]),
+        ]);
+
+        $citaId = $this->postJson('/api/v1/citas', $this->payload())
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->artisan('notificaciones:procesar')->assertSuccessful();
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://graph.facebook.com/v23.0/123456789/messages'
+                && $request->hasHeader('Authorization', 'Bearer test-token')
+                && $request['messaging_product'] === 'whatsapp'
+                && $request['to'] === '59178002802'
+                && $request['type'] === 'text'
+                && str_contains($request['text']['body'], 'confirmada');
+        });
+
+        $confirmacion = Recordatorio::where('cita_id', $citaId)
+            ->where('tipo', Recordatorio::TIPO_CONFIRMACION)
+            ->firstOrFail();
+
+        $this->assertSame(Recordatorio::CANAL_WHATSAPP, $confirmacion->canal);
+        $this->assertSame('whatsapp_business', $confirmacion->proveedor);
+        $this->assertSame('wamid.test', $confirmacion->id_externo);
+        $this->assertSame(Recordatorio::ESTADO_ENVIADO, $confirmacion->estado);
     }
 
     public function test_cliente_sin_email_recibe_notificacion_por_whatsapp(): void
     {
         $cliente = Cliente::create([
             'nombre' => 'Cliente Sin Email',
-            'telefono' => '900009999',
+            'telefono' => '78009999',
         ]);
 
         $response = $this->postJson('/api/v1/citas', $this->payload([
@@ -68,7 +148,7 @@ class NotificacionTest extends TestCase
             ->firstOrFail();
 
         $this->assertSame(Recordatorio::CANAL_WHATSAPP, $notificacion->canal);
-        $this->assertSame('900009999', $notificacion->destino);
+        $this->assertSame('78009999', $notificacion->destino);
         $this->assertSame('simulado', $notificacion->proveedor);
         $this->assertSame(Recordatorio::ESTADO_ENVIADO, $notificacion->estado);
     }
@@ -80,6 +160,12 @@ class NotificacionTest extends TestCase
         $recordatorio = Recordatorio::where('cita_id', $citaId)
             ->where('tipo', Recordatorio::TIPO_RECORDATORIO)
             ->firstOrFail();
+
+        $publica = $this->getJson('/api/v1/publico/citas/notificacion/'.$recordatorio->respuesta_token)
+            ->assertOk();
+
+        $this->assertArrayNotHasKey('cliente', $publica->json('cita'));
+        $this->assertArrayNotHasKey('telefono', $publica->json('cita.empleado'));
 
         $this->getJson('/api/v1/publico/citas/notificacion/'.$recordatorio->respuesta_token.'/confirmar')
             ->assertOk()

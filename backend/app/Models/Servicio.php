@@ -34,17 +34,6 @@ class Servicio extends Model
         return $this->belongsToMany(Empleado::class, 'servicio_empleado');
     }
 
-    public function productos(): BelongsToMany
-    {
-        return $this->belongsToMany(Producto::class, 'servicio_producto')
-            ->withPivot('cantidad_usada');
-    }
-
-    public function servicioProductos(): HasMany
-    {
-        return $this->hasMany(ServicioProducto::class);
-    }
-
     public function citas(): HasMany
     {
         return $this->hasMany(Cita::class);

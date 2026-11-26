@@ -11,8 +11,6 @@ use App\Http\Controllers\Api\V1\EmpleadoController;
 use App\Http\Controllers\Api\V1\MiCitaController;
 use App\Http\Controllers\Api\V1\NotificacionController;
 use App\Http\Controllers\Api\V1\PagoController;
-use App\Http\Controllers\Api\V1\ProductoController;
-use App\Http\Controllers\Api\V1\ProveedorController;
 use App\Http\Controllers\Api\V1\PublicCitaController;
 use App\Http\Controllers\Api\V1\PublicNotificacionController;
 use App\Http\Controllers\Api\V1\QrCobroController;
@@ -88,6 +86,10 @@ Route::prefix('v1')->group(function () {
         Route::middleware('role:admin,trabajador')->group(function () {
             Route::get('disponibilidad', [DisponibilidadController::class, 'porDia']);
 
+            Route::get('mi-perfil', [EmpleadoController::class, 'miPerfil']);
+            Route::post('mi-perfil/foto', [EmpleadoController::class, 'subirMiFoto']);
+            Route::delete('mi-perfil/foto', [EmpleadoController::class, 'eliminarMiFoto']);
+
             Route::apiResource('empleados', EmpleadoController::class)->only(['index', 'show']);
             Route::apiResource('servicios', ServicioController::class)->only(['index', 'show']);
 
@@ -95,18 +97,12 @@ Route::prefix('v1')->group(function () {
                 ->only(['index', 'show'])
                 ->parameters(['tipos-corte' => 'tipoCorte']);
 
-            Route::get('productos/stock-bajo', [ProductoController::class, 'stockBajo']);
-            Route::apiResource('productos', ProductoController::class)->only(['index', 'show']);
-
-            Route::apiResource('proveedores', ProveedorController::class)
-                ->only(['index', 'show'])
-                ->parameters(['proveedores' => 'proveedor']);
-
             Route::get('calificaciones', [CalificacionController::class, 'index']);
             Route::post('calificaciones', [CalificacionController::class, 'store']);
 
             Route::apiResource('clientes', ClienteController::class);
 
+            Route::get('agenda', [CitaController::class, 'agenda']);
             Route::get('citas', [CitaController::class, 'index']);
             Route::post('citas', [CitaController::class, 'store']);
             Route::get('citas/{cita}', [CitaController::class, 'show']);
@@ -137,17 +133,10 @@ Route::prefix('v1')->group(function () {
 
             Route::apiResource('servicios', ServicioController::class)->except(['index', 'show']);
             Route::post('servicios/{servicio}/empleados', [ServicioController::class, 'syncEmpleados']);
-            Route::post('servicios/{servicio}/productos', [ServicioController::class, 'syncProductos']);
 
             Route::apiResource('tipos-corte', TipoCorteController::class)
                 ->except(['index', 'show'])
                 ->parameters(['tipos-corte' => 'tipoCorte']);
-
-            Route::apiResource('productos', ProductoController::class)->except(['index', 'show']);
-
-            Route::apiResource('proveedores', ProveedorController::class)
-                ->except(['index', 'show'])
-                ->parameters(['proveedores' => 'proveedor']);
 
             Route::prefix('reportes')->group(function () {
                 Route::get('ventas', [ReporteController::class, 'ventas']);
@@ -156,7 +145,6 @@ Route::prefix('v1')->group(function () {
                 Route::get('clientes-frecuentes', [ReporteController::class, 'clientesFrecuentes']);
                 Route::get('citas', [ReporteController::class, 'citas']);
                 Route::get('ocupacion', [ReporteController::class, 'ocupacion']);
-                Route::get('stock', [ReporteController::class, 'stock']);
                 Route::get('dashboard', [ReporteController::class, 'dashboard']);
             });
 
