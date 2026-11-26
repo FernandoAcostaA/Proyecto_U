@@ -1,4 +1,4 @@
-# Revisión inicial – 17/11/2026
+﻿# Revisión inicial – 17/11/2026
 
 **Alumno:** Fernando Acosta Algarañaz
 **Proyecto:** Desarrollo de un sistema web para la gestión operativa y administrativa de citas,
@@ -24,11 +24,18 @@ El modelo entidad-relación y el diagrama de clases tienen `proveedores`, `produ
 documento no menciona inventario en el título, los objetivos, el alcance ni la matriz. Hay que
 decidir: o el inventario entra al alcance (y se agrega a objetivos, matriz y cronograma) o sale
 de los diagramas.
+Corregido 
+y en la actualización de los diagramas en  
+Se definió excluir el control de inventario/stock del alcance del proyecto y alinear los diagramas de diseño con el alcance vigente del sistema web para Blackhound.
 
 **A2. El título dice "sistema web" y la arquitectura no tiene interfaz web.**
 El diagrama de arquitectura muestra solo una API consumida por "curl / Postman / App móvil". No
 aparece el frontend con el que el cliente reserva y el barbero cobra. Definir con qué se
 construye la interfaz y agregarla al diagrama.
+Corregido
+y en el código del frontend en [ruta-frontend]): Se incorporó formalmente la interfaz web adaptable (frontend)
+en React comunicándose vía API REST con el backend en Laravel,
+y se cuenta con el código del frontend listo para incorporar/actualizar en el diagrama de arquitectura.
 
 **A3. La validación con datos simulados no permite medir lo que promete el objetivo 4.**
 El documento dice que se valida en un servidor local, con datos simulados y sin producción. Con
@@ -37,22 +44,34 @@ línea base, ni aplicar el cuestionario de usabilidad a clientes reales. Además
 declara transversal (una sola medición), pero comparar contra la línea base es medir antes y
 después. Opciones: hacer un piloto corto en la barbería con citas reales, o reducir los
 indicadores a los que sí se pueden medir en laboratorio y decirlo en el alcance.
+Corregido
+Se precisó que la validación se ejecutara en entorno local/controlado con datos simulados y 15 usuarios piloto,
+comparando frente a la línea base del proceso manual en condiciones controladas,
+y se aclaró que la reducción efectiva de inasistencias en operación real excede el alcance del proyecto y se proyecta sin afirmarse.
 
 **A4. Los recordatorios por WhatsApp están simulados.**
 El documento presenta el recordatorio por WhatsApp como uno de los cuatro requisitos que
 justifican el desarrollo a medida; la arquitectura dice "WhatsApp simulada (Log)". Si no se
 enviará por WhatsApp real, hay que declararlo en el alcance y ajustar la justificación.
+Corregido:
+Se delimitó que la mensajería por WhatsApp y gmail Business y el cobro con QR se implementan y prueban en entorno de pruebas de los proveedores respectivos,
+considerando costos y restricciones de la API.
 
 **A5. El título, la formulación y el objetivo general no nombran los mismos módulos.**
 El título dice citas, servicios y cobros. La formulación dice citas, catálogo y comisiones. El
 objetivo general dice citas, catálogo, calificaciones y comisiones; no nombra cobros ni
 recordatorios, que sí están en los objetivos específicos. Unificar la lista en los cuatro lugares
 y en el campo de acción.
+Corregido
+Se unificaron los componentes centrales del sistema web 
+(gestión de citas, servicios/catálogo y valoraciones, cobros en efectivo y con QR, cálculo automático de comisiones y recordatorios automáticos).
 
 **A6. Retraso respecto a su propio cronograma.**
 La tabla 2 dice que el diagnóstico se hizo en septiembre, el diseño en octubre y que en noviembre
 se desarrollan los sprints 1 y 2. El repositorio tiene un commit del 17/11 que dice "backend por
 subir". Subir el código en el estado en que esté y rehacer el cronograma con fechas reales.
+Corregido 
+ya se subio el codigo del frontend y el backend se pueden realizar pruebas iniciales
 
 ## B. Documento
 
