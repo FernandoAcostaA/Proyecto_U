@@ -23,6 +23,7 @@ import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
 import { estadoCitaInfo } from '@/shared/lib/citaStatus'
 import { formatCurrency, formatDate, formatTime } from '@/shared/lib/format'
+import { confirmarAccion, notificarExito } from '@/shared/lib/sweetAlert'
 import { portalApi } from '@/features/portal/api'
 import type { MiCita } from '@/features/portal/types'
 
@@ -42,7 +43,13 @@ export function MisCitasPage() {
   const history = all.filter((cita) => !upcoming.includes(cita))
 
   const cancelar = async (cita: MiCita) => {
-    if (!window.confirm('¿Cancelar esta cita? Esta acción no se puede deshacer.')) return
+    const confirmado = await confirmarAccion({
+      title: '¿Cancelar esta cita?',
+      text: 'Tu cita se marcará como cancelada. Esta acción no se puede deshacer.',
+      confirmButtonText: 'Sí, cancelar cita',
+      cancelButtonText: 'Volver',
+    })
+    if (!confirmado) return
 
     setCancelling(cita.id)
     setError('')
@@ -50,6 +57,7 @@ export function MisCitasPage() {
     try {
       await portalApi.cancelar(cita.id)
       await citas.reload()
+      notificarExito('Cita cancelada', 'Tu cita fue cancelada correctamente.')
     } catch (caught) {
       setError(getApiError(caught))
     } finally {

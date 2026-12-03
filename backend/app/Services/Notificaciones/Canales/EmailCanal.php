@@ -17,6 +17,14 @@ class EmailCanal implements CanalNotificacion
 
         $confirmarUrl = null;
         $cancelarUrl = null;
+        $verificacionUrl = null;
+
+        if (
+            $notificacion->tipo === Recordatorio::TIPO_VERIFICACION
+            && isset($notificacion->metadata['url_verificacion'])
+        ) {
+            $verificacionUrl = (string) $notificacion->metadata['url_verificacion'];
+        }
 
         if (
             $notificacion->tipo === Recordatorio::TIPO_RECORDATORIO
@@ -45,6 +53,9 @@ class EmailCanal implements CanalNotificacion
             'notificacion' => $notificacion,
             'cita' => $notificacion->cita,
             'esRecordatorio' => $notificacion->tipo === Recordatorio::TIPO_RECORDATORIO,
+            'esVerificacion' => $notificacion->tipo === Recordatorio::TIPO_VERIFICACION,
+            'verificacionUrl' => $verificacionUrl,
+            'verificacionExpiraMinutos' => (int) config('blackhound.reserva_verificacion_minutos', 30),
             'confirmarUrl' => $confirmarUrl,
             'cancelarUrl' => $cancelarUrl,
         ], function ($mail) use ($destino, $asunto) {

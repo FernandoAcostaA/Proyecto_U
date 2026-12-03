@@ -37,6 +37,10 @@ export const empleadosApi = {
     const { data } = await api.get<{ data: Empleado }>('/mi-perfil')
     return data.data
   },
+  updateMiPerfil: async (payload: { nombre: string; telefono?: string | null }) => {
+    const { data } = await api.patch<{ data: Empleado }>('/mi-perfil', payload)
+    return data.data
+  },
   uploadMiFoto: async (foto: File) => {
     const form = new FormData()
     form.append('foto', foto)

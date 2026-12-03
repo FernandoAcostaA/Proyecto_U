@@ -91,9 +91,7 @@ class ReservaPublicaService
         }
 
         if ($cita->estado !== Cita::ESTADO_PENDIENTE_VERIFICACION) {
-            throw ValidationException::withMessages([
-                'token' => 'La reserva ya no esta pendiente de verificacion.',
-            ]);
+            abort(404, 'La reserva ya no esta pendiente de verificacion.');
         }
 
         if (! $cita->verificacion_expira_en || $cita->verificacion_expira_en->isPast()) {
@@ -110,7 +108,6 @@ class ReservaPublicaService
             $this->citas->cambiarEstado($cita, Cita::ESTADO_CONFIRMADA);
 
             $cita->update([
-                'verificacion_token' => null,
                 'verificacion_expira_en' => null,
             ]);
         });

@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
-    server: { proxy },
-    preview: { proxy },
+    server: { host: true, proxy },
+    preview: { host: true, proxy },
   }
 })

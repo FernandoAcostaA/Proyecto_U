@@ -33,7 +33,68 @@
 
                     <tr>
                         <td style="padding:28px 32px 8px 32px;">
-                            @if ($esRecordatorio && $cita)
+                            @if ($esVerificacion && $cita && $verificacionUrl)
+                                @php($inicio = $cita->fecha_hora_inicio)
+
+                                <h1 style="margin:0;color:#f5efe3;font-size:27px;line-height:1.25;font-weight:700;">
+                                    Confirma tu reserva
+                                </h1>
+
+                                <p style="margin:14px 0 0 0;color:#b9b9c3;font-size:15px;line-height:1.7;">
+                                    Hola {{ $cita->cliente?->nombre ?? 'cliente' }}, tu reserva de
+                                    <strong style="color:#f5efe3;">{{ $cita->servicio?->nombre ?? 'servicio' }}</strong>
+                                    con
+                                    <strong style="color:#f5efe3;">{{ $cita->empleado?->nombre ?? 'barbero' }}</strong>
+                                    está casi lista. Confirma tu correo para activarla.
+                                </p>
+
+                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 4px 0;background-color:#18181d;border:1px solid #2b2b33;border-radius:12px;">
+                                    <tr>
+                                        <td style="padding:18px 20px 10px 20px;">
+                                            <div style="color:#92929f;font-size:9px;font-weight:700;letter-spacing:2px;">SERVICIO</div>
+                                            <div style="margin-top:5px;color:#f5efe3;font-size:15px;font-weight:700;">{{ $cita->servicio?->nombre ?? 'Servicio' }}</div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:0 20px;">
+                                            <div style="height:1px;background-color:#2b2b33;font-size:0;line-height:0;">&nbsp;</div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:12px 20px 10px 20px;">
+                                            <div style="color:#92929f;font-size:9px;font-weight:700;letter-spacing:2px;">BARBERO</div>
+                                            <div style="margin-top:5px;color:#f5efe3;font-size:15px;font-weight:700;">{{ $cita->empleado?->nombre ?? 'Barbero' }}</div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:0 20px;">
+                                            <div style="height:1px;background-color:#2b2b33;font-size:0;line-height:0;">&nbsp;</div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:12px 20px 18px 20px;">
+                                            <div style="color:#92929f;font-size:9px;font-weight:700;letter-spacing:2px;">FECHA Y HORA</div>
+                                            <div style="margin-top:5px;color:#f5efe3;font-size:15px;font-weight:700;">
+                                                {{ $inicio?->format('d/m/Y') ?? '' }} · {{ $inicio?->format('H:i') ?? '' }}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </table>
+
+                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 4px 0;">
+                                    <tr>
+                                        <td>
+                                            <a href="{{ $verificacionUrl }}" style="display:block;background-color:#d8a84e;border-radius:10px;color:#111114;font-size:13px;font-weight:700;letter-spacing:1.2px;padding:16px 20px;text-align:center;text-decoration:none;">
+                                                CONFIRMAR RESERVA
+                                            </a>
+                                        </td>
+                                    </tr>
+                                </table>
+
+                                <p style="margin:14px 0 0 0;color:#7f7f8a;font-size:11px;line-height:1.6;text-align:center;">
+                                    Este enlace es de uso único y expira en {{ $verificacionExpiraMinutos }} minutos.
+                                </p>
+                            @elseif ($esRecordatorio && $cita)
                                 @php($inicio = $cita->fecha_hora_inicio)
                                 @php($precio = (float) ($cita->servicio?->precio ?? 0))
 
@@ -42,7 +103,11 @@
                                 </h1>
 
                                 <p style="margin:14px 0 0 0;color:#b9b9c3;font-size:15px;line-height:1.7;">
-                                    Hola {{ $cita->cliente?->nombre ?? 'cliente' }}, te esperamos en Blackhound. Revisa los detalles y confirma tu asistencia.
+                                    Hola {{ $cita->cliente?->nombre ?? 'cliente' }}, te recordamos que tu cita es el
+                                    <strong style="color:#f5efe3;">{{ $inicio?->format('d/m/Y') ?? '' }}</strong>
+                                    a las
+                                    <strong style="color:#f5efe3;">{{ $inicio?->format('H:i') ?? '' }}</strong>.
+                                    Te esperamos en Blackhound.
                                 </p>
 
                                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 4px 0;background-color:#18181d;border:1px solid #2b2b33;border-radius:12px;">

@@ -64,9 +64,9 @@ php artisan storage:link
 # 6. Arrancar el servidor de desarrollo
 php artisan serve            # http://127.0.0.1:8000
 
-# 7. Procesar la cola y el scheduler de notificaciones (en otras terminales)
+# 7. Procesar la cola y el scheduler de reservas (en otras terminales)
 php artisan queue:work
-php artisan schedule:work   # reservas:expirar y notificaciones:procesar cada minuto
+php artisan schedule:work   # reservas:expirar cada minuto
 ```
 
 > El control de solapamiento de citas usa una restricción `EXCLUDE` con GIST. La migración habilita
@@ -89,8 +89,11 @@ npm run dev            # http://127.0.0.1:5173
 | Rol | Correo | Contraseña |
 | --- | --- | --- |
 | Administrador | `admin@blackhound.test` | `secret123` |
-| Barbero | `barbero@blackhound.test` | `secret123` |
+| Barbero (Carlos Rojas) | `barbero@blackhound.test` | `secret123` |
 | Cliente | `cliente@blackhound.test` | `secret123` |
+
+Los demás barberos tienen cuentas `nombre.apellido@blackhound.test` con la misma contraseña; el
+detalle está en [Datos de prueba](#datos-de-prueba).
 
 ## Tests automáticos (PHPUnit)
 
@@ -121,6 +124,7 @@ El registro público crea un **cliente final** (rol `cliente`) junto con su fich
 El campo `consentimiento` es obligatorio y debe ser `true`; se guarda la fecha y la versión aceptada
 (`Cliente::CONSENTIMIENTO_VERSION`) en la ficha del cliente.
 Los usuarios `admin` y `trabajador` se crean desde el seeder o directamente en la base de datos.
+Cada barbero demo tiene una cuenta `trabajador` vinculada a su ficha de empleado.
 
 Los teléfonos se normalizan y almacenan como celulares bolivianos de 8 dígitos (`^[67]\d{7}$`).
 Acepta formatos como `+591 78138207`, `59178138207` o `78138207`; la API y el frontend los muestran
@@ -175,14 +179,15 @@ Authorization: Bearer <token>
 | POST   | `/empleados/{id}/foto`            | Sube/reemplaza la foto del barbero (solo admin)      |
 | DELETE | `/empleados/{id}/foto`            | Elimina la foto del barbero (solo admin)             |
 | CRUD   | `/servicios`                      | Servicios (+ `descripcion`, `imagen`, `empleados`)   |
-| CRUD   | `/tipos-corte`                    | Catǭlogo de tipos de corte (+ `imagen`)              |
-| CRUD   | `/clientes`                       | Clientes (`consentimiento=true` obligatorio en alta) |
-| GET/POST/PATCH/DELETE | `/citas`            | Citas (`estado`, `completar`, `tipo_corte_id`)       |
+| CRUD   | `/tipos-corte`                    | Catálogo de tipos de corte (+ `imagen`)              |
+| CRUD   | `/clientes`                       | Clientes (`consentimiento=true` obligatorio en alta, solo admin) |
+| GET    | `/clientes/opciones`              | Clientes mínimos para el alta de citas (`admin` y `trabajador`) |
+| GET/POST/PATCH/DELETE | `/citas`            | Citas (`estado`, `completar`, `tipo_corte_id`); el trabajador solo crea para sí mismo |
 | GET    | `/agenda`                         | Agenda diaria/semanal (`fecha`, `desde`, `hasta`, `empleado_id`) |
 | PATCH  | `/citas/{cita}/reprogramar`       | Reprograma una cita validando disponibilidad          |
-| POST   | `/citas/{cita}/qr`                | Genera un QR de cobro para la cita                    |
-| GET    | `/qr-cobros/{qrCobro}/imagen`     | Devuelve la imagen SVG del QR                         |
-| GET/POST | `/pagos`                          | Pagos de citas (`GET`, `POST`, `GET/{pago}`, `PATCH /estado`) |
+| POST   | `/citas/{cita}/qr`                | Genera un QR de cobro para la cita (solo admin)       |
+| GET    | `/qr-cobros/{qrCobro}/imagen`     | Devuelve la imagen SVG del QR (solo admin)            |
+| GET/POST | `/pagos`                          | Pagos de citas (`GET`, `POST`, `GET/{pago}`, `PATCH /estado`, solo admin) |
 | GET/POST | `/calificaciones`                | Calificaciones del panel (`cita_id`, `estrellas`, `comentario`) |
 | GET    | `/calificaciones/publica/{token}` | Datos de la cita para calificar (público)            |
 | POST   | `/calificaciones/publica/{token}` | Calificación enviada por el cliente (público)        |
@@ -221,23 +226,28 @@ mediante `usuarios.rol_id`. El middleware `role` restringe las rutas por rol.
 | Rol          | Acceso                                                                 |
 |--------------|------------------------------------------------------------------------|
 | `admin`      | Todo el sistema: gestión, empleados, reportes y catálogos               |
-| `trabajador` | Lectura, agenda, clientes, citas, pagos, QR, calificaciones y su foto propia |
+| `trabajador` | Agenda y citas propias (crear/consultar/actualizar), disponibilidad, servicios y tipos de corte (lectura), calificaciones, opciones de clientes y su foto propia |
 | `cliente`    | Consulta, cancelación y reprogramación de sus citas (`/mis-citas`)     |
 
 La escritura de empleados, servicios y tipos de corte, los reportes, las notificaciones y la caja
 requieren rol `admin`. El admin puede activar/desactivar barberos y editar sus datos, servicios y
-foto. El trabajador solo puede consultar y actualizar su propia foto mediante `/mi-perfil/foto`.
-Las rutas de agenda, pagos, QR, clientes y calificaciones aceptan `admin` y `trabajador`. El portal
-del cliente (`/mis-citas`) es exclusivo del rol `cliente`.
+foto. El trabajador no puede editar empleados; solo consulta y actualiza su propia foto mediante
+`/mi-perfil/foto`. Las rutas de agenda, citas, disponibilidad y calificaciones aceptan `admin` y
+`trabajador`. El trabajador puede crear citas únicamente para su propio empleado y usa
+`/clientes/opciones` para elegir al cliente; el CRUD de clientes, los pagos, el QR, los reportes, las
+notificaciones y la caja son exclusivos de `admin`. El portal del cliente (`/mis-citas`) es exclusivo
+del rol `cliente`.
 
 ## Reglas de negocio de citas
 
-`POST /api/v1/citas` valida, además del formato, tres reglas comprobadas contra la base de datos:
+`POST /api/v1/citas` valida, además del formato, las siguientes reglas:
 
 1. El empleado **está capacitado** para el servicio (`servicio_empleado`).
 2. La fecha cae dentro de un **turno laboral** del empleado (`horarios_disponibilidad`).
 3. El rango **no se solapa** con otra cita pendiente, pendiente_verificacion o confirmada del
    mismo empleado (restricción `EXCLUDE` GIST en `citas`).
+4. Si el usuario autenticado es `trabajador`, `empleado_id` debe ser su propio empleado; crear una
+   cita para otro barbero devuelve 403.
 
 `POST /citas/{id}/completar` genera la **comisión** del empleado (precio × % del servicio), descuenta
 y registra el **pago**
@@ -254,8 +264,9 @@ se cancelan las notificaciones pendientes y se programa el nuevo recordatorio.
 Las notificaciones se guardan en `recordatorios` con `tipo` (`confirmacion`, `recordatorio`,
 `verificacion`), canal, destino, estado, costo estimado y proveedor. La confirmaci��n de la cita se
 env��a preferentemente por WhatsApp y hace fallback a email; el recordatorio usa el canal por
-defecto configurado. El env��o se procesa en cola con `notificaciones:procesar`, programado cada
-minuto.
+defecto configurado. El env��o se procesa con `php artisan queue:work`.
+
+`php artisan notificaciones:procesar` queda como comando manual de reintento.
 
 ```bash
 # Procesar notificaciones pendientes manualmente
@@ -437,13 +448,19 @@ El seeder (`php artisan migrate --seed`) crea los datos demo de Blackhound:
 | Concepto         | Valor                        |
 |------------------|------------------------------|
 | Usuario admin    | `admin@blackhound.test` / `secret123`   |
-| Usuario trabajador | `barbero@blackhound.test` / `secret123` |
+| Usuario barbero (Carlos Rojas) | `barbero@blackhound.test` / `secret123` |
 | Usuario cliente  | `cliente@blackhound.test` / `secret123` |
 | Roles            | 3 (`admin`, `trabajador`, `cliente`) |
 | Negocio          | Blackhound                   |
-| Barberos         | 7 (Marco Diaz = id 7), con fotos demo desde `img/` |
+| Barberos         | 7, todos con cuenta de usuario y fotos demo desde `img/` (Marco Diaz = id 7) |
 | Servicios        | 4: Corte clasico Bs 40, Corte con diseno Bs 50, Corte + barba Bs 80, Tinte completo Bs 80 |
 | Tipos de corte   | 4                            |
+
+Cada barbero tiene su propia cuenta con contraseña `secret123`: `barbero@blackhound.test` (Carlos
+Rojas), `luis.fernandez@blackhound.test`, `andres.salazar@blackhound.test`,
+`diego.vargas@blackhound.test`, `santiago.mendoza@blackhound.test`,
+`jorge.castro@blackhound.test` y `marco.diaz@blackhound.test`. Los perfiles antes llamados
+Andrea Salazar y Sofia Mendoza ahora son **Andrés Salazar** y **Santiago Mendoza**.
 
 La carpeta `docs/ejemplos` contiene peticiones curl (`.bat` + cuerpos `.json`) usadas en las
 capturas de la documentación (`docs/Blackhound_Documentacion.docx`).

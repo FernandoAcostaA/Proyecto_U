@@ -120,6 +120,7 @@ export interface Disponibilidad {
     horarios_libres: {
       bloques_libres: Array<{ inicio: string; fin: string }>
       turnos: string[]
+      turnos_ocupados?: string[]
     }
   }>
 }

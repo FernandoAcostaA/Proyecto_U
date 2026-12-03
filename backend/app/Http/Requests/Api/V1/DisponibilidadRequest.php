@@ -15,7 +15,7 @@ class DisponibilidadRequest extends FormRequest
     {
         return [
             'servicio_id' => ['required', 'integer', 'exists:servicios,id'],
-            'fecha' => ['required', 'date_format:Y-m-d'],
+            'fecha' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
         ];
     }
 }

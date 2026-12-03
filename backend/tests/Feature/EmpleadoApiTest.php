@@ -191,6 +191,37 @@ class EmpleadoApiTest extends TestCase
         $this->assertNull($this->empleado->fresh()->foto);
     }
 
+    public function test_barbero_puede_actualizar_sus_datos(): void
+    {
+        $rol = Rol::firstOrCreate([
+            'nombre' => Rol::TRABAJADOR,
+        ], [
+            'descripcion' => 'Barbero',
+        ]);
+
+        $usuario = Usuario::create([
+            'email' => 'barbero-datos@test.com',
+            'password' => bcrypt('secret123'),
+            'rol_id' => $rol->id,
+        ]);
+
+        $this->empleado->update(['usuario_id' => $usuario->id]);
+        Sanctum::actingAs($usuario);
+
+        $this->patchJson('/api/v1/mi-perfil', [
+            'nombre' => 'Barbero Editado',
+            'telefono' => '+591 78138207',
+        ])->assertOk()
+            ->assertJsonPath('data.nombre', 'Barbero Editado')
+            ->assertJsonPath('data.telefono', '78138207');
+
+        $this->assertDatabaseHas('empleados', [
+            'id' => $this->empleado->id,
+            'nombre' => 'Barbero Editado',
+            'telefono' => '78138207',
+        ]);
+    }
+
     public function test_subir_y_eliminar_foto(): void
     {
         Storage::fake('public');

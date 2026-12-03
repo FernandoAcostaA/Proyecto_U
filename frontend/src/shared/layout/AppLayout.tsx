@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  ShieldCheck,
   UserCog,
   UserRound,
   Users,
@@ -18,6 +19,7 @@ import { Avatar } from '@/shared/components/Avatar'
 import { Brand } from '@/shared/components/Brand'
 import { cn } from '@/shared/lib/cn'
 import { roleLabel } from '@/shared/lib/roles'
+import { confirmarCerrarSesion, notificarExito } from '@/shared/lib/sweetAlert'
 import type { Rol } from '@/shared/types'
 import { useAuth } from '@/features/auth/context/AuthContext'
 
@@ -35,11 +37,11 @@ const navigation: Record<Rol, NavItem[]> = {
     { label: 'Citas', to: '/app/citas', icon: ClipboardList },
     { label: 'Clientes', to: '/app/clientes', icon: Users },
     { label: 'Empleados', to: '/app/empleados', icon: UserCog },
+    { label: 'Usuarios', to: '/app/usuarios', icon: ShieldCheck },
   ],
   trabajador: [
     { label: 'Agenda', to: '/app/agenda', icon: CalendarDays },
     { label: 'Citas', to: '/app/citas', icon: ClipboardList },
-    { label: 'Clientes', to: '/app/clientes', icon: Users },
     { label: 'Mi perfil', to: '/app/perfil', icon: UserRound },
   ],
   cliente: [{ label: 'Mis citas', to: '/app/mis-citas', icon: CalendarHeart, end: true }],
@@ -62,7 +64,9 @@ export function AppLayout() {
     user.empleado?.nombre ?? user.cliente?.nombre ?? user.email.split('@')[0]
 
   const handleLogout = async () => {
+    if (!(await confirmarCerrarSesion())) return
     await logout()
+    notificarExito('Sesión cerrada')
     navigate('/login', { replace: true })
   }
 
@@ -146,7 +150,7 @@ export function AppLayout() {
           </div>
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={() => void handleLogout()}
             className="rounded-lg p-2 text-muted transition hover:bg-danger/10 hover:text-danger"
             title="Cerrar sesión"
             aria-label="Cerrar sesión"

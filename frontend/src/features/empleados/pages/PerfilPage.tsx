@@ -1,15 +1,17 @@
-import { Camera, Scissors, Trash2, UserRound } from 'lucide-react'
-import { useState } from 'react'
+import { Camera, Save, Scissors, Trash2, UserRound } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { getApiError } from '@/shared/api/client'
 import { Alert } from '@/shared/components/Alert'
 import { Avatar } from '@/shared/components/Avatar'
 import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
+import { Field, Input } from '@/shared/components/Field'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
 import { formatDate, formatPhone } from '@/shared/lib/format'
+import type { Empleado } from '@/shared/types'
 import { empleadosApi } from '@/features/empleados/api'
 
 export function PerfilPage() {
@@ -54,7 +56,7 @@ export function PerfilPage() {
       <PageHeader
         eyebrow="Mi cuenta"
         title="Mi perfil"
-        description="Actualiza tu foto para que tus clientes te reconozcan al reservar."
+        description="Actualiza tus datos y tu foto para que tus clientes te reconozcan al reservar."
       />
 
       {perfil.error && <Alert tone="error">{perfil.error}</Alert>}
@@ -162,9 +164,78 @@ export function PerfilPage() {
                 )}
               </div>
             </div>
+
+            <DatosForm key={empleado.id} empleado={empleado} onSaved={() => perfil.reload()} />
           </Card>
         </div>
       ) : null}
     </div>
+  )
+}
+
+function DatosForm({
+  empleado,
+  onSaved,
+}: {
+  empleado: Empleado
+  onSaved: () => Promise<unknown>
+}) {
+  const [nombre, setNombre] = useState(empleado.nombre)
+  const [telefono, setTelefono] = useState(empleado.telefono ?? '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setSaved(false)
+    setSaving(true)
+
+    try {
+      await empleadosApi.updateMiPerfil({
+        nombre: nombre.trim(),
+        telefono: telefono.trim() || null,
+      })
+      await onSaved()
+      setSaved(true)
+    } catch (caught) {
+      setError(getApiError(caught))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mt-5 space-y-3 border-t border-line/60 pt-5">
+      <p className="text-[11px] font-bold tracking-[0.18em] text-gold uppercase">Editar datos</p>
+
+      <Field label="Nombre" required>
+        <Input value={nombre} onChange={(event) => setNombre(event.target.value)} required />
+      </Field>
+
+      <Field label="WhatsApp" hint="Celular de Bolivia, 8 dígitos. Ej. +591 78138207">
+        <Input
+          type="tel"
+          inputMode="tel"
+          placeholder="+591 78138207"
+          value={telefono}
+          onChange={(event) => setTelefono(event.target.value)}
+        />
+      </Field>
+
+      {error && <Alert tone="error">{error}</Alert>}
+      {saved && <Alert tone="success">Datos actualizados correctamente.</Alert>}
+
+      <Button
+        type="submit"
+        size="sm"
+        loading={saving}
+        icon={<Save className="size-3.5" />}
+        className="w-full"
+      >
+        Guardar cambios
+      </Button>
+    </form>
   )
 }

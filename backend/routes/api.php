@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\ReporteController;
 use App\Http\Controllers\Api\V1\RolController;
 use App\Http\Controllers\Api\V1\ServicioController;
 use App\Http\Controllers\Api\V1\TipoCorteController;
+use App\Http\Controllers\Api\V1\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -87,10 +88,10 @@ Route::prefix('v1')->group(function () {
             Route::get('disponibilidad', [DisponibilidadController::class, 'porDia']);
 
             Route::get('mi-perfil', [EmpleadoController::class, 'miPerfil']);
+            Route::patch('mi-perfil', [EmpleadoController::class, 'actualizarMiPerfil']);
             Route::post('mi-perfil/foto', [EmpleadoController::class, 'subirMiFoto']);
             Route::delete('mi-perfil/foto', [EmpleadoController::class, 'eliminarMiFoto']);
 
-            Route::apiResource('empleados', EmpleadoController::class)->only(['index', 'show']);
             Route::apiResource('servicios', ServicioController::class)->only(['index', 'show']);
 
             Route::apiResource('tipos-corte', TipoCorteController::class)
@@ -99,8 +100,6 @@ Route::prefix('v1')->group(function () {
 
             Route::get('calificaciones', [CalificacionController::class, 'index']);
             Route::post('calificaciones', [CalificacionController::class, 'store']);
-
-            Route::apiResource('clientes', ClienteController::class);
 
             Route::get('agenda', [CitaController::class, 'agenda']);
             Route::get('citas', [CitaController::class, 'index']);
@@ -111,6 +110,16 @@ Route::prefix('v1')->group(function () {
             Route::post('citas/{cita}/completar', [CitaController::class, 'completar']);
             Route::delete('citas/{cita}', [CitaController::class, 'destroy']);
 
+            Route::get('clientes/opciones', [ClienteController::class, 'opciones']);
+
+        });
+
+        // Gestion reservada al administrador
+        Route::middleware('role:admin')->group(function () {
+            Route::get('roles', [RolController::class, 'index']);
+
+            Route::apiResource('clientes', ClienteController::class);
+
             Route::get('pagos', [PagoController::class, 'index']);
             Route::post('pagos', [PagoController::class, 'store']);
             Route::get('pagos/{pago}', [PagoController::class, 'show']);
@@ -119,12 +128,11 @@ Route::prefix('v1')->group(function () {
             Route::post('citas/{cita}/qr', [QrCobroController::class, 'generar']);
             Route::get('qr-cobros/{qrCobro}/imagen', [QrCobroController::class, 'imagen'])
                 ->name('qr-cobros.imagen');
-        });
 
-        // Gestion reservada al administrador
-        Route::middleware('role:admin')->group(function () {
-            Route::get('roles', [RolController::class, 'index']);
+            Route::get('usuarios/opciones', [UsuarioController::class, 'opciones']);
+            Route::apiResource('usuarios', UsuarioController::class)->only(['index', 'store', 'update', 'destroy']);
 
+            Route::apiResource('empleados', EmpleadoController::class)->only(['index', 'show']);
             Route::apiResource('empleados', EmpleadoController::class)->except(['index', 'show']);
             Route::post('empleados/{empleado}/foto', [EmpleadoController::class, 'subirFoto']);
             Route::delete('empleados/{empleado}/foto', [EmpleadoController::class, 'eliminarFoto']);

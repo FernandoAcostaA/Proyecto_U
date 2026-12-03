@@ -60,7 +60,10 @@ class CitaService
 
         if ($programarRecordatorio) {
             $this->notificaciones->programarConfirmacion($cita);
-            $this->notificaciones->programarRecordatorio($cita);
+
+            if ($cita->estado === Cita::ESTADO_CONFIRMADA) {
+                $this->notificaciones->programarRecordatorio($cita);
+            }
         }
 
         return $cita->load(['cliente', 'empleado', 'servicio', 'tipoCorte']);

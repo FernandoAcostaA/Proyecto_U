@@ -2,6 +2,7 @@ import {
   ArrowRight,
   CalendarCheck,
   Clock3,
+  LogIn,
   MapPin,
   Scissors,
   Sparkles,
@@ -9,13 +10,18 @@ import {
   Users,
 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Alert } from '@/shared/components/Alert'
+import { Avatar } from '@/shared/components/Avatar'
 import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
 import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
 import { formatCurrency, formatDuration, getInitials } from '@/shared/lib/format'
+import { roleHome, roleLabel } from '@/shared/lib/roles'
 import type { Empleado, Servicio } from '@/shared/types'
+import { LogoutButton } from '@/features/auth/components/LogoutButton'
+import { useAuth } from '@/features/auth/context/AuthContext'
 import { catalogoApi } from '@/features/catalogo/api'
 import { ReservaForm } from '@/features/catalogo/components/ReservaForm'
 
@@ -30,6 +36,7 @@ export function CatalogoPage() {
   const { data, loading, error, reload } = useApiData(() => catalogoApi.getCatalogo(), [])
   const [initialServiceId, setInitialServiceId] = useState<number>()
   const [initialEmpleadoId, setInitialEmpleadoId] = useState<number>()
+  const [empleadoSelectionVersion, setEmpleadoSelectionVersion] = useState(0)
 
   const scrollToBooking = () => {
     document.getElementById('reservar')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -37,12 +44,12 @@ export function CatalogoPage() {
 
   const reservarServicio = (servicio: Servicio) => {
     setInitialServiceId(servicio.id)
-    setInitialEmpleadoId(undefined)
     scrollToBooking()
   }
 
   const reservarBarbero = (empleado: Empleado) => {
     setInitialEmpleadoId(empleado.id)
+    setEmpleadoSelectionVersion((current) => current + 1)
     scrollToBooking()
   }
 
@@ -193,6 +200,7 @@ export function CatalogoPage() {
               catalogo={data}
               initialServiceId={initialServiceId}
               initialEmpleadoId={initialEmpleadoId}
+              empleadoSelectionVersion={empleadoSelectionVersion}
             />
           ) : (
             <Card className="p-6">
@@ -206,6 +214,10 @@ export function CatalogoPage() {
 }
 
 function Hero({ onReserve, barberCount }: { onReserve: () => void; barberCount?: number }) {
+  const { user, status } = useAuth()
+  const displayName =
+    user?.empleado?.nombre ?? user?.cliente?.nombre ?? user?.email.split('@')[0] ?? ''
+
   return (
     <section className="relative overflow-hidden border-b border-line/60">
       <div className="absolute inset-0 bg-grid opacity-60" />
@@ -239,6 +251,62 @@ function Hero({ onReserve, barberCount }: { onReserve: () => void; barberCount?:
               </Button>
             </a>
           </div>
+
+          {status === 'loading' ? (
+            <div className="mt-5 flex items-center gap-2 rounded-2xl border border-line/70 bg-coal/55 px-3.5 py-3 text-xs text-muted">
+              <span className="size-2 animate-pulse rounded-full bg-gold" />
+              Verificando tu sesión...
+            </div>
+          ) : user ? (
+            <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-gold/20 bg-gold/6 p-3.5 sm:flex-row sm:items-center">
+              <Avatar name={displayName} src={user.empleado?.foto} size="md" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold tracking-[0.2em] text-gold uppercase">
+                  Sesión iniciada
+                </p>
+                <p className="mt-0.5 truncate text-sm font-bold text-cream">{displayName}</p>
+                <p className="truncate text-[11px] text-muted">
+                  {roleLabel(user.rol)} · {user.email}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link to={roleHome(user.rol)}>
+                  <Button size="sm" variant="outline">
+                    Mi panel
+                    <ArrowRight className="size-3.5" />
+                  </Button>
+                </Link>
+                <LogoutButton />
+              </div>
+            </div>
+          ) : (
+            <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-line/70 bg-coal/55 p-3.5 sm:flex-row sm:items-center">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
+                <LogIn className="size-4.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold tracking-[0.2em] text-gold uppercase">
+                  Acceso al panel
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-cream">
+                  Inicia sesión para gestionar tus citas
+                </p>
+                <p className="text-[11px] leading-relaxed text-muted">
+                  Accede a tu cuenta o crea una nueva en segundos.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/login">
+                  <Button size="sm">Iniciar sesión</Button>
+                </Link>
+                <Link to="/registro">
+                  <Button size="sm" variant="outline">
+                    Crear cuenta
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          )}
 
           <div className="mt-10 flex flex-wrap gap-x-8 gap-y-4 border-t border-line/60 pt-6">
             <div>
@@ -417,6 +485,13 @@ function BarberCard({
           <Scissors className="size-3 text-gold" />
           Barbero
         </span>
+
+        <button
+          type="button"
+          onClick={onReserve}
+          className="absolute inset-0 z-10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold/70"
+          aria-label={`Seleccionar a ${barbero.nombre} y reservar`}
+        />
       </div>
 
       <div className="flex flex-1 flex-col p-4">

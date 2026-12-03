@@ -22,8 +22,8 @@ class ReprogramacionReporteTest extends TestCase
 
     public function test_reprograma_una_cita_respetando_disponibilidad(): void
     {
-        $cita = $this->crearCita(now()->addDays(3)->setTime(10, 0));
-        $nueva = now()->addDays(4)->setTime(11, 0);
+        $cita = $this->crearCita($this->fechaHabil(3)->setTime(10, 0));
+        $nueva = $this->fechaHabil(5)->setTime(11, 0);
         $nuevaFecha = $nueva->format('Y-m-d H:i:s');
 
         $this->patchJson('/api/v1/citas/'.$cita->id.'/reprogramar', [
@@ -51,7 +51,7 @@ class ReprogramacionReporteTest extends TestCase
         ]);
 
         $this->patchJson('/api/v1/citas/'.$cita->id.'/reprogramar', [
-            'fecha_hora_inicio' => now()->addDays(3)->setTime(10, 0)->format('Y-m-d H:i:s'),
+            'fecha_hora_inicio' => $this->fechaHabil(3)->setTime(10, 0)->format('Y-m-d H:i:s'),
         ])
             ->assertStatus(422)
             ->assertJsonValidationErrors('cita');

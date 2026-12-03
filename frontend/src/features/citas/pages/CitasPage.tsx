@@ -23,11 +23,15 @@ import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
 import { estadoCitaInfo } from '@/shared/lib/citaStatus'
 import { formatCurrency, formatDate, formatPhone, formatTime } from '@/shared/lib/format'
+import { confirmarAccion, notificarExito } from '@/shared/lib/sweetAlert'
 import type { Cita, EstadoCita } from '@/shared/types'
 import { citasApi } from '@/features/citas/api'
 import { CitaFormModal } from '@/features/citas/components/CitaFormModal'
+import { useAuth } from '@/features/auth/context/AuthContext'
 
 export function CitasPage() {
+  const { user } = useAuth()
+  const puedeCrear = user?.rol === 'admin' || user?.rol === 'trabajador'
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [estado, setEstado] = useState('')
@@ -49,13 +53,18 @@ export function CitasPage() {
     return matchesSearch && matchesEstado
   })
 
-  const runAction = async (cita: Cita, action: () => Promise<unknown>) => {
+  const runAction = async (
+    cita: Cita,
+    action: () => Promise<unknown>,
+    successMessage?: string,
+  ) => {
     setActionId(cita.id)
     setActionError('')
 
     try {
       await action()
       await citas.reload()
+      if (successMessage) notificarExito(successMessage)
     } catch (caught) {
       setActionError(getApiError(caught))
     } finally {
@@ -63,14 +72,35 @@ export function CitasPage() {
     }
   }
 
-  const cambiarEstado = (cita: Cita, nuevoEstado: EstadoCita) => {
-    if (nuevoEstado === 'cancelada' && !window.confirm('¿Cancelar esta cita?')) return
-    void runAction(cita, () => citasApi.cambiarEstado(cita.id, nuevoEstado))
+  const cambiarEstado = async (cita: Cita, nuevoEstado: EstadoCita) => {
+    if (nuevoEstado === 'cancelada') {
+      const confirmado = await confirmarAccion({
+        title: '¿Cancelar esta cita?',
+        text: 'La cita se marcará como cancelada y no podrá revertirse.',
+        confirmButtonText: 'Sí, cancelar cita',
+        cancelButtonText: 'Volver',
+      })
+      if (!confirmado) return
+    }
+
+    await runAction(
+      cita,
+      () => citasApi.cambiarEstado(cita.id, nuevoEstado),
+      nuevoEstado === 'cancelada' ? 'Cita cancelada' : 'Cita confirmada',
+    )
   }
 
-  const completar = (cita: Cita) => {
-    if (!window.confirm('¿Marcar la cita como completada y registrar el pago?')) return
-    void runAction(cita, () => citasApi.completar(cita.id))
+  const completar = async (cita: Cita) => {
+    const confirmado = await confirmarAccion({
+      title: '¿Completar esta cita?',
+      text: 'Se marcará como completada y se registrará el pago correspondiente.',
+      confirmButtonText: 'Sí, completar',
+      cancelButtonText: 'Volver',
+      icon: 'question',
+    })
+    if (!confirmado) return
+
+    await runAction(cita, () => citasApi.completar(cita.id), 'Cita completada y pago registrado')
   }
 
   return (
@@ -78,7 +108,11 @@ export function CitasPage() {
       <PageHeader
         eyebrow="Historial y operación"
         title="Citas"
-        description="Consultar, crear y actualizar el estado de las citas de la barbería."
+        description={
+          user?.rol === 'admin'
+            ? 'Consultar, crear y actualizar el estado de las citas de la barbería.'
+            : 'Consulta, crea y actualiza el estado de tus citas asignadas.'
+        }
         actions={
           <>
             <Button
@@ -89,9 +123,11 @@ export function CitasPage() {
             >
               Actualizar
             </Button>
-            <Button size="sm" onClick={() => setModalOpen(true)} icon={<CalendarPlus className="size-3.5" />}>
-              Nueva cita
-            </Button>
+            {puedeCrear && (
+              <Button size="sm" onClick={() => setModalOpen(true)} icon={<CalendarPlus className="size-3.5" />}>
+                Nueva cita
+              </Button>
+            )}
           </>
         }
       />
@@ -141,9 +177,11 @@ export function CitasPage() {
               : 'Todavía no se registraron citas en el sistema.'
           }
           action={
-            <Button size="sm" variant="outline" onClick={() => setModalOpen(true)}>
-              Crear cita
-            </Button>
+            puedeCrear ? (
+              <Button size="sm" variant="outline" onClick={() => setModalOpen(true)}>
+                Crear cita
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -192,9 +230,9 @@ export function CitasPage() {
                         <CitaActions
                           cita={cita}
                           busy={actionId === cita.id}
-                          onConfirm={() => cambiarEstado(cita, 'confirmada')}
-                          onComplete={() => completar(cita)}
-                          onCancel={() => cambiarEstado(cita, 'cancelada')}
+                          onConfirm={() => void cambiarEstado(cita, 'confirmada')}
+                          onComplete={() => void completar(cita)}
+                          onCancel={() => void cambiarEstado(cita, 'cancelada')}
                         />
                       </div>
                     </td>
@@ -235,9 +273,9 @@ export function CitasPage() {
                   <CitaActions
                     cita={cita}
                     busy={actionId === cita.id}
-                    onConfirm={() => cambiarEstado(cita, 'confirmada')}
-                    onComplete={() => completar(cita)}
-                    onCancel={() => cambiarEstado(cita, 'cancelada')}
+                    onConfirm={() => void cambiarEstado(cita, 'confirmada')}
+                    onComplete={() => void completar(cita)}
+                    onCancel={() => void cambiarEstado(cita, 'cancelada')}
                   />
                 </div>
               </Card>
@@ -278,7 +316,7 @@ export function CitasPage() {
       )}
 
       <CitaFormModal
-        open={modalOpen}
+        open={puedeCrear && modalOpen}
         onClose={() => setModalOpen(false)}
         onCreated={() => {
           setPage(1)

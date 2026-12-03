@@ -12,9 +12,13 @@ use App\Models\Rol;
 use App\Models\Servicio;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 class ReservaPublicaTest extends TestCase
@@ -83,11 +87,12 @@ class ReservaPublicaTest extends TestCase
         $this->assertDatabaseHas('citas', [
             'id' => $citaId,
             'estado' => Cita::ESTADO_CONFIRMADA,
-            'verificacion_token' => null,
+            'verificacion_token' => $token,
         ]);
 
         $this->getJson('/api/v1/publico/citas/confirmar/'.$token)
-            ->assertNotFound();
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('token');
     }
 
     public function test_confirmacion_envia_whatsapp_con_prefijo_boliviano(): void
@@ -135,6 +140,48 @@ class ReservaPublicaTest extends TestCase
         $this->assertStringContainsString(
             '/reserva/confirmada?estado=confirmada',
             (string) $response->headers->get('Location'),
+        );
+        $this->assertStringContainsString(
+            'publico=1',
+            (string) $response->headers->get('Location'),
+        );
+
+        $response = $this->get('/api/v1/publico/citas/confirmar/'.$token);
+
+        $response->assertRedirect();
+        $this->assertStringContainsString(
+            '/reserva/confirmada?estado=ya_confirmada',
+            (string) $response->headers->get('Location'),
+        );
+        $this->assertStringContainsString(
+            'publico=1',
+            (string) $response->headers->get('Location'),
+        );
+    }
+
+    public function test_verificacion_envia_email_con_boton_para_confirmar(): void
+    {
+        $response = $this->postJson('/api/v1/publico/citas', $this->payload(10))
+            ->assertCreated();
+
+        $token = $response->json('verificacion.token');
+
+        $transport = Mail::getSymfonyTransport();
+        $this->assertInstanceOf(ArrayTransport::class, $transport);
+
+        $message = $transport->messages()->last()->getOriginalMessage();
+        $this->assertInstanceOf(Email::class, $message);
+
+        $html = (string) $message->getHtmlBody();
+
+        $this->assertStringContainsString('CONFIRMAR RESERVA', $html);
+        $this->assertStringContainsString(
+            route('publico.citas.confirmar', ['token' => $token]),
+            $html,
+        );
+        $this->assertStringContainsString(
+            'Este enlace es de uso único y expira en 30 minutos.',
+            $html,
         );
     }
 
@@ -283,9 +330,36 @@ class ReservaPublicaTest extends TestCase
         $this->assertArrayNotHasKey('porcentaje_comision', $data['servicio']);
     }
 
+    public function test_no_permite_reservar_los_domingos(): void
+    {
+        $domingo = now()->startOfWeek()->addDays(6);
+
+        if (! $domingo->isAfter(today())) {
+            $domingo->addWeek();
+        }
+
+        $this->postJson('/api/v1/publico/citas', [
+            ...$this->payload(10),
+            'fecha_hora_inicio' => $domingo->setTime(10, 0)->format('Y-m-d H:i:s'),
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('fecha_hora_inicio');
+    }
+
+    private function fechaHabil(int $dias = 1): Carbon
+    {
+        $fecha = now()->startOfDay()->addDays($dias);
+
+        while ($fecha->isSunday()) {
+            $fecha->addDay();
+        }
+
+        return $fecha;
+    }
+
     private function payload(int $hora): array
     {
-        $inicio = now()->addDays(2)->setTime($hora, 0)->format('Y-m-d H:i:s');
+        $inicio = $this->fechaHabil(2)->setTime($hora, 0)->format('Y-m-d H:i:s');
 
         return [
             'nombre' => 'Cliente Publico',

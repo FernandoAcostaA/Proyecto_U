@@ -17,6 +17,15 @@ class ClienteController extends Controller
         return ClienteResource::collection($clientes)->response();
     }
 
+    public function opciones(): JsonResponse
+    {
+        $clientes = Cliente::query()
+            ->orderBy('nombre')
+            ->get(['id', 'nombre', 'telefono']);
+
+        return response()->json(['data' => $clientes]);
+    }
+
     public function store(StoreClienteRequest $request): JsonResponse
     {
         $cliente = Cliente::create($request->safe()->except('consentimiento'));

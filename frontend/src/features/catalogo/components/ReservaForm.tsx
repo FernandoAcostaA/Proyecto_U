@@ -1,39 +1,54 @@
 import { CalendarCheck, CheckCircle2, Clock3, Scissors, UserRound } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { getApiError } from '@/shared/api/client'
 import { Alert } from '@/shared/components/Alert'
 import { Avatar } from '@/shared/components/Avatar'
 import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
+import { DatePickerDias } from '@/shared/components/DatePickerDias'
 import { EmptyState } from '@/shared/components/EmptyState'
 import { Field, Input, Select } from '@/shared/components/Field'
 import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
 import {
-  addDaysISO,
   buildDateTime,
   formatCurrency,
   formatDate,
   formatDuration,
   isValidBoliviaPhone,
+  nextOpenDayISO,
   normalizePhone,
-  todayISO,
 } from '@/shared/lib/format'
 import type { Catalogo, Disponibilidad, Empleado } from '@/shared/types'
 import { catalogoApi, type ReservaResponse } from '@/features/catalogo/api'
+
+function scrollToSchedule(element: HTMLDivElement | null) {
+  window.requestAnimationFrame(() => {
+    element?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  })
+}
+
+type ServicioAviso = {
+  servicioId: number
+  servicioNombre: string
+  empleadoId: number
+  empleadoNombre: string
+}
 
 export function ReservaForm({
   catalogo,
   initialServiceId,
   initialEmpleadoId,
+  empleadoSelectionVersion = 0,
 }: {
   catalogo: Catalogo
   initialServiceId?: number
   initialEmpleadoId?: number
+  empleadoSelectionVersion?: number
 }) {
   const [servicioId, setServicioId] = useState(initialServiceId ?? 0)
-  const [fecha, setFecha] = useState(addDaysISO(todayISO(), 1))
-  const [empleadoId, setEmpleadoId] = useState<number | null>(null)
+  const [fecha, setFecha] = useState(nextOpenDayISO())
+  const [empleadoId, setEmpleadoId] = useState<number | null>(initialEmpleadoId ?? null)
   const [hora, setHora] = useState('')
   const [nombre, setNombre] = useState('')
   const [telefono, setTelefono] = useState('')
@@ -42,6 +57,11 @@ export function ReservaForm({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState<ReservaResponse | null>(null)
+  const [avisoServicio, setAvisoServicio] = useState<ServicioAviso | null>(null)
+  const horarioRef = useRef<HTMLDivElement>(null)
+  const servicioIdRef = useRef(servicioId)
+  const empleadoIdRef = useRef(empleadoId)
+  const lastSelectionVersionRef = useRef(0)
 
   const {
     data: disponibilidad,
@@ -54,37 +74,186 @@ export function ReservaForm({
   )
 
   useEffect(() => {
-    if (initialServiceId) {
-      setServicioId(initialServiceId)
-    }
-  }, [initialServiceId])
+    servicioIdRef.current = servicioId
+  }, [servicioId])
 
   useEffect(() => {
-    setEmpleadoId(null)
+    empleadoIdRef.current = empleadoId
+  }, [empleadoId])
+
+  useEffect(() => {
+    if (!initialServiceId) return
+
+    const barberoId = empleadoIdRef.current
+    const barbero = barberoId
+      ? catalogo.barberos.find((item) => item.id === barberoId)
+      : null
+    const serviciosBarbero = barbero?.servicios ?? []
+
+    if (barbero && !serviciosBarbero.some((item) => item.id === initialServiceId)) {
+      const servicioAnterior = catalogo.servicios.find((item) => item.id === initialServiceId)
+      setEmpleadoId(null)
+      setHora('')
+      setAvisoServicio({
+        servicioId: initialServiceId,
+        servicioNombre: servicioAnterior?.nombre ?? 'ese servicio',
+        empleadoId: barbero.id,
+        empleadoNombre: barbero.nombre,
+      })
+    } else {
+      setAvisoServicio(null)
+    }
+
+    setServicioId(initialServiceId)
+  }, [initialServiceId, catalogo])
+
+  useEffect(() => {
     setHora('')
   }, [servicioId, fecha])
 
   useEffect(() => {
-    if (!initialEmpleadoId || !disponibilidad) return
+    if (!empleadoSelectionVersion || lastSelectionVersionRef.current === empleadoSelectionVersion) {
+      return
+    }
+
+    lastSelectionVersionRef.current = empleadoSelectionVersion
+
+    const nextEmpleadoId = initialEmpleadoId ?? null
+    const servicioActualId = servicioIdRef.current
+    setEmpleadoId(nextEmpleadoId)
+    setHora('')
+
+    if (nextEmpleadoId && servicioActualId) {
+      const barbero = catalogo.barberos.find((item) => item.id === nextEmpleadoId)
+      const serviciosBarbero = barbero?.servicios ?? []
+
+      if (!serviciosBarbero.some((item) => item.id === servicioActualId)) {
+        const servicioAnterior = catalogo.servicios.find((item) => item.id === servicioActualId)
+        setServicioId(0)
+        setAvisoServicio({
+          servicioId: servicioActualId,
+          servicioNombre: servicioAnterior?.nombre ?? 'ese servicio',
+          empleadoId: nextEmpleadoId,
+          empleadoNombre: barbero?.nombre ?? 'El barbero',
+        })
+      } else {
+        setAvisoServicio(null)
+      }
+    } else {
+      setAvisoServicio(null)
+    }
+
+    scrollToSchedule(horarioRef.current)
+  }, [empleadoSelectionVersion, initialEmpleadoId, catalogo])
+
+  useEffect(() => {
+    if (!disponibilidad) return
+    if (disponibilidad.servicio.id !== servicioId || disponibilidad.fecha !== fecha) return
+    if (empleadoId === null) return
 
     const exists = disponibilidad.empleados_disponibles.some(
-      (item) => item.empleado.id === initialEmpleadoId,
+      (item) => item.empleado.id === empleadoId,
     )
 
-    if (exists) {
-      setEmpleadoId((current) => current ?? initialEmpleadoId)
+    if (!exists) {
+      setEmpleadoId(null)
+      setHora('')
     }
-  }, [disponibilidad, initialEmpleadoId])
+  }, [disponibilidad, servicioId, fecha, empleadoId])
 
-  const servicio = catalogo.servicios.find((item) => item.id === servicioId)
-  const empleadoSeleccionado = disponibilidad?.empleados_disponibles.find(
-    (item) => item.empleado.id === empleadoId,
-  )?.empleado
+  const barberoSeleccionado = empleadoId
+    ? catalogo.barberos.find((item) => item.id === empleadoId) ?? null
+    : null
+  const serviciosDisponibles = useMemo(
+    () => (empleadoId ? barberoSeleccionado?.servicios ?? [] : catalogo.servicios),
+    [catalogo.servicios, barberoSeleccionado, empleadoId],
+  )
+  const barberosAlternativos = avisoServicio
+    ? catalogo.barberos.filter(
+        (barbero) =>
+          barbero.id !== avisoServicio.empleadoId &&
+          (barbero.servicios ?? []).some((item) => item.id === avisoServicio.servicioId),
+      )
+    : []
+  const barberoAviso = avisoServicio
+    ? catalogo.barberos.find((barbero) => barbero.id === avisoServicio.empleadoId) ?? null
+    : null
+  const serviciosAlternativos = barberoAviso
+    ? (barberoAviso.servicios ?? []).filter((item) => item.id !== avisoServicio?.servicioId)
+    : []
+  const servicio = serviciosDisponibles.find((item) => item.id === servicioId)
+  const empleadoSeleccionado =
+    disponibilidad?.empleados_disponibles.find((item) => item.empleado.id === empleadoId)
+      ?.empleado ?? catalogo.barberos.find((item) => item.id === empleadoId)
+  const empleadoEnDisponibilidad = Boolean(
+    empleadoId !== null &&
+      disponibilidad?.empleados_disponibles.some((item) => item.empleado.id === empleadoId),
+  )
+  const estadoBarbero = !servicioId
+    ? empleadoId && serviciosDisponibles.length === 0
+      ? 'Sin servicios asignados'
+      : 'Elige un servicio'
+    : loadingDisponibilidad
+      ? 'Cargando horarios'
+      : !empleadoEnDisponibilidad
+        ? 'Sin horarios para este servicio'
+        : hora
+          ? `Turno ${hora}`
+          : 'Elige un horario'
+
+  const seleccionarEmpleado = (id: number) => {
+    const barbero = catalogo.barberos.find((item) => item.id === id)
+    const serviciosBarbero = barbero?.servicios ?? []
+
+    if (servicioId && !serviciosBarbero.some((item) => item.id === servicioId)) {
+      const servicioAnterior = catalogo.servicios.find((item) => item.id === servicioId)
+      setServicioId(0)
+      setAvisoServicio({
+        servicioId,
+        servicioNombre: servicioAnterior?.nombre ?? 'ese servicio',
+        empleadoId: id,
+        empleadoNombre: barbero?.nombre ?? 'El barbero',
+      })
+    } else {
+      setAvisoServicio(null)
+    }
+
+    if (empleadoId !== id) {
+      setEmpleadoId(id)
+      setHora('')
+    }
+    scrollToSchedule(horarioRef.current)
+  }
+
+  const seleccionarBarberoParaServicio = (barbero: Empleado, nextServicioId: number) => {
+    setEmpleadoId(barbero.id)
+    setServicioId(nextServicioId)
+    setHora('')
+    setAvisoServicio(null)
+    scrollToSchedule(horarioRef.current)
+  }
+
+  const seleccionarServicioParaBarbero = (nextServicioId: number) => {
+    if (!avisoServicio) return
+    setEmpleadoId(avisoServicio.empleadoId)
+    setServicioId(nextServicioId)
+    setHora('')
+    setAvisoServicio(null)
+    scrollToSchedule(horarioRef.current)
+  }
+
+  const quitarFiltroBarbero = () => {
+    setEmpleadoId(null)
+    setHora('')
+    setAvisoServicio(null)
+  }
 
   const resetForm = () => {
     setSuccess(null)
+    setFecha(nextOpenDayISO())
     setEmpleadoId(null)
     setHora('')
+    setAvisoServicio(null)
     setNombre('')
     setTelefono('')
     setEmail('')
@@ -103,6 +272,16 @@ export function ReservaForm({
 
     if (!consentimiento) {
       setError('Debes aceptar el tratamiento de datos para reservar.')
+      return
+    }
+
+    if (!servicio) {
+      setError('Selecciona un servicio para continuar.')
+      return
+    }
+
+    if (!hora) {
+      setError('Selecciona un horario para continuar.')
       return
     }
 
@@ -144,8 +323,9 @@ export function ReservaForm({
             Reserva registrada
           </h3>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            {success.message} Revisa tu WhatsApp: te enviaremos el enlace para confirmar la
-            reserva.
+            {email.trim()
+              ? `Te enviamos un enlace de verificación a ${email.trim()}. Ábrelo para confirmar tu cita.`
+              : 'Te enviamos un enlace de verificación por WhatsApp. Ábrelo para confirmar tu cita.'}
           </p>
         </div>
 
@@ -159,18 +339,15 @@ export function ReservaForm({
 
           <div className="rounded-xl border border-gold/20 bg-gold/5 p-4">
             <p className="text-[11px] font-bold tracking-[0.18em] text-gold uppercase">
-              Enlace de verificación
+              Confirma desde {email.trim() ? 'tu correo' : 'tu WhatsApp'}
             </p>
-            <a
-              href={success.verificacion.url}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 block break-all text-sm font-semibold text-cream underline decoration-gold/40 underline-offset-4 transition hover:text-gold"
-            >
-              {success.verificacion.url}
-            </a>
+            <p className="mt-2 text-sm text-muted">
+              {email.trim()
+                ? `Abre el correo enviado a ${email.trim()} y pulsa "Confirmar reserva".`
+                : 'Abre el mensaje enviado a tu WhatsApp y pulsa el enlace de confirmación.'}
+            </p>
             <p className="mt-2 text-xs text-muted">
-              Este enlace es de uso único y expira automáticamente.
+              La cita queda pendiente hasta que confirmes. El enlace expira automáticamente.
             </p>
           </div>
 
@@ -203,30 +380,98 @@ export function ReservaForm({
       </div>
 
       <form onSubmit={onSubmit} className="space-y-5 p-5 sm:p-6">
+        {avisoServicio && (
+          <Alert tone="info" onClose={() => setAvisoServicio(null)}>
+            <p className="font-bold text-cream">
+              {avisoServicio.empleadoNombre} no realiza {avisoServicio.servicioNombre}.
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Quizá quieres otro servicio de su lista o cambiar de barbero.
+            </p>
+            {serviciosAlternativos.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold tracking-[0.14em] text-gold-soft uppercase">
+                  Otros servicios de {avisoServicio.empleadoNombre}:
+                </span>
+                {serviciosAlternativos.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => seleccionarServicioParaBarbero(item.id)}
+                    className="rounded-lg border border-line bg-coal px-2.5 py-1 text-[11px] font-bold text-cream transition hover:border-gold/50 hover:text-gold-soft"
+                  >
+                    {item.nombre}
+                  </button>
+                ))}
+              </div>
+            )}
+            {barberosAlternativos.length > 0 ? (
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold tracking-[0.14em] text-gold-soft uppercase">
+                  Otros barberos:
+                </span>
+                {barberosAlternativos.map((barbero) => (
+                  <button
+                    key={barbero.id}
+                    type="button"
+                    onClick={() => seleccionarBarberoParaServicio(barbero, avisoServicio.servicioId)}
+                    className="rounded-lg border border-gold/30 bg-gold/10 px-2.5 py-1 text-[11px] font-bold text-cream transition hover:border-gold/60 hover:text-gold-soft"
+                  >
+                    {barbero.nombre}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 text-[11px] text-muted">
+                No hay otro barbero disponible para ese servicio.
+              </p>
+            )}
+          </Alert>
+        )}
+
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Servicio" required>
-            <Select
-              value={servicioId || ''}
-              onChange={(event) => setServicioId(Number(event.target.value))}
-              required
-            >
-              <option value="">Selecciona un servicio</option>
-              {catalogo.servicios.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.nombre} · {formatCurrency(item.precio)} · {item.duracion_min} min
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div>
+            <Field label="Servicio" required>
+              <Select
+                value={servicioId || ''}
+                onChange={(event) => {
+                  setServicioId(Number(event.target.value))
+                  setAvisoServicio(null)
+                }}
+                required
+              >
+                <option value="">Selecciona un servicio</option>
+                {serviciosDisponibles.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.nombre} · {formatCurrency(item.precio)} · {item.duracion_min} min
+                  </option>
+                ))}
+                {empleadoId && serviciosDisponibles.length === 0 && (
+                  <option value="" disabled>
+                    Este barbero no tiene servicios asignados
+                  </option>
+                )}
+              </Select>
+            </Field>
+            {empleadoId && barberoSeleccionado && (
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                <p className="text-[11px] text-muted">
+                  Mostrando solo los servicios de{' '}
+                  <span className="font-semibold text-cream">{barberoSeleccionado.nombre}</span>.
+                </p>
+                <button
+                  type="button"
+                  onClick={quitarFiltroBarbero}
+                  className="shrink-0 text-[11px] font-bold text-gold transition hover:text-gold-soft"
+                >
+                  Ver todos
+                </button>
+              </div>
+            )}
+          </div>
 
           <Field label="Fecha" required>
-            <Input
-              type="date"
-              min={todayISO()}
-              value={fecha}
-              onChange={(event) => setFecha(event.target.value)}
-              required
-            />
+            <DatePickerDias value={fecha} onChange={setFecha} />
           </Field>
         </div>
 
@@ -246,10 +491,27 @@ export function ReservaForm({
           </div>
         )}
 
-        <div>
+        <div ref={horarioRef}>
           <p className="mb-2 text-xs font-bold tracking-wide text-muted uppercase">
             Barbero y horario
           </p>
+
+          {empleadoSeleccionado && (
+            <div className="mb-3 flex items-center gap-3 rounded-xl border border-gold/30 bg-gold/5 px-3.5 py-3">
+              <Avatar name={empleadoSeleccionado.nombre} src={empleadoSeleccionado.foto} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold tracking-[0.16em] text-gold uppercase">
+                  Barbero seleccionado
+                </p>
+                <p className="truncate text-sm font-bold text-cream">
+                  {empleadoSeleccionado.nombre}
+                </p>
+              </div>
+              <span className="text-right text-[11px] font-semibold text-muted">
+                {estadoBarbero}
+              </span>
+            </div>
+          )}
 
           {!servicioId ? (
             <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
@@ -273,8 +535,10 @@ export function ReservaForm({
                   key={item.empleado.id}
                   empleado={item.empleado}
                   turnos={item.horarios_libres.turnos}
+                  turnosOcupados={item.horarios_libres.turnos_ocupados ?? []}
                   selectedEmployee={empleadoId === item.empleado.id}
                   selectedTime={empleadoId === item.empleado.id ? hora : ''}
+                  onSelectEmployee={() => seleccionarEmpleado(item.empleado.id)}
                   onSelect={(selectedHora) => {
                     setEmpleadoId(item.empleado.id)
                     setHora(selectedHora)
@@ -332,7 +596,7 @@ export function ReservaForm({
           </span>
         </label>
 
-        {servicio && empleadoSeleccionado && hora && (
+        {servicio && empleadoSeleccionado && (
           <div className="rounded-xl border border-gold/25 bg-gold/5 p-4">
             <p className="text-[11px] font-bold tracking-[0.18em] text-gold uppercase">Tu selección</p>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-cream">
@@ -346,9 +610,7 @@ export function ReservaForm({
                 {empleadoSeleccionado.nombre}
               </span>
               <span className="text-line">|</span>
-              <span>
-                {formatDate(fecha)} · {hora}
-              </span>
+              <span>{hora ? `${formatDate(fecha)} · ${hora}` : 'Selecciona un horario'}</span>
               <span className="text-line">|</span>
               <span className="font-semibold text-gold-soft">{formatCurrency(servicio.precio)}</span>
             </div>
@@ -367,8 +629,8 @@ export function ReservaForm({
           Confirmar reserva
         </Button>
         <p className="text-center text-[11px] text-muted/70">
-          Al reservar recibirás un enlace de verificación. La cita queda pendiente hasta confirmar
-          tu teléfono.
+          Al reservar recibirás un enlace de verificación por correo o WhatsApp. La cita queda
+          pendiente hasta que confirmes.
         </p>
       </form>
     </Card>
@@ -378,16 +640,25 @@ export function ReservaForm({
 function EmployeeSlots({
   empleado,
   turnos,
+  turnosOcupados,
   selectedEmployee,
   selectedTime,
+  onSelectEmployee,
   onSelect,
 }: {
   empleado: Empleado
   turnos: string[]
+  turnosOcupados: string[]
   selectedEmployee: boolean
   selectedTime: string
+  onSelectEmployee: () => void
   onSelect: (hora: string) => void
 }) {
+  const horarios = [
+    ...turnos.map((hora) => ({ hora, ocupado: false })),
+    ...turnosOcupados.map((hora) => ({ hora, ocupado: true })),
+  ].sort((a, b) => a.hora.localeCompare(b.hora))
+
   return (
     <div
       className={`rounded-xl border p-3 transition ${
@@ -395,36 +666,55 @@ function EmployeeSlots({
       }`}
     >
       <div className="flex items-center gap-2.5">
-        <Avatar name={empleado.nombre} src={empleado.foto} size="sm" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-cream">{empleado.nombre}</p>
-          <p className="text-[11px] text-muted">
-            {empleado.calificacion_promedio
-              ? `${empleado.calificacion_promedio.toFixed(1)} ★`
-              : 'Barbero del equipo'}
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={onSelectEmployee}
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+          aria-pressed={selectedEmployee}
+          aria-label={`Seleccionar a ${empleado.nombre}`}
+        >
+          <Avatar name={empleado.nombre} src={empleado.foto} size="sm" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold text-cream">{empleado.nombre}</span>
+            <span className="block text-[11px] text-muted">
+              {empleado.calificacion_promedio
+                ? `${empleado.calificacion_promedio.toFixed(1)} ★`
+                : 'Barbero del equipo'}
+            </span>
+          </span>
+        </button>
         <span className="text-[10px] font-bold tracking-wide text-muted uppercase">
-          {turnos.length} horarios
+          {selectedEmployee ? 'Elegido' : `${turnos.length} horarios`}
         </span>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
-        {turnos.map((turno) => (
+        {horarios.map(({ hora, ocupado }) => (
           <button
-            key={turno}
+            key={hora}
             type="button"
-            onClick={() => onSelect(turno)}
+            disabled={ocupado}
+            title={ocupado ? 'Horario ocupado' : `Seleccionar ${hora}`}
+            aria-label={ocupado ? `${hora} ocupado` : `Seleccionar ${hora}`}
+            onClick={() => onSelect(hora)}
             className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-              selectedEmployee && selectedTime === turno
-                ? 'border-gold bg-gold text-ink'
-                : 'border-line bg-coal text-muted hover:border-gold/40 hover:text-cream'
+              ocupado
+                ? 'cursor-not-allowed border-line/40 bg-ink/40 text-muted/40 line-through'
+                : selectedEmployee && selectedTime === hora
+                  ? 'border-gold bg-gold text-ink'
+                  : 'border-line bg-coal text-muted hover:border-gold/40 hover:text-cream'
             }`}
           >
-            {turno}
+            {hora}
           </button>
         ))}
       </div>
+
+      {turnosOcupados.length > 0 && (
+        <p className="mt-2 text-[10px] text-muted/70">
+          Los horarios tachados ya están ocupados.
+        </p>
+      )}
     </div>
   )
 }

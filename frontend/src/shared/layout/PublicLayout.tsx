@@ -1,14 +1,18 @@
 import { ArrowUpRight, AtSign, CalendarCheck, Clock3, LogIn, MapPin } from 'lucide-react'
 import { Link, Outlet } from 'react-router-dom'
+import { Avatar } from '@/shared/components/Avatar'
 import { Brand } from '@/shared/components/Brand'
 import { Button } from '@/shared/components/Button'
-import { roleHome } from '@/shared/lib/roles'
+import { roleHome, roleLabel } from '@/shared/lib/roles'
+import { LogoutButton } from '@/features/auth/components/LogoutButton'
 import { useAuth } from '@/features/auth/context/AuthContext'
 
 const currentYear = new Date().getFullYear()
 
 export function PublicLayout() {
-  const { user } = useAuth()
+  const { user, status } = useAuth()
+  const displayName =
+    user?.empleado?.nombre ?? user?.cliente?.nombre ?? user?.email.split('@')[0] ?? ''
 
   return (
     <div className="min-h-screen bg-ink">
@@ -27,13 +31,34 @@ export function PublicLayout() {
             </Link>
           </nav>
           <div className="flex items-center gap-2">
-            {user ? (
-              <Link to={roleHome(user.rol)}>
-                <Button size="sm" variant="outline">
-                  Mi panel
-                  <ArrowUpRight className="size-3.5" />
-                </Button>
-              </Link>
+            {status === 'loading' ? (
+              <span className="hidden h-9 items-center rounded-lg border border-line px-3 text-[10px] font-bold text-muted sm:inline-flex">
+                Sesión...
+              </span>
+            ) : user ? (
+              <>
+                <div className="hidden items-center gap-2 rounded-xl border border-line/70 bg-coal/70 px-2.5 py-1.5 lg:flex">
+                  <Avatar name={displayName} src={user.empleado?.foto} size="sm" />
+                  <div className="min-w-0">
+                    <p className="max-w-28 truncate text-[11px] font-bold text-cream">
+                      {displayName}
+                    </p>
+                    <p className="text-[9px] text-muted">{roleLabel(user.rol)}</p>
+                  </div>
+                </div>
+                <Link to={roleHome(user.rol)} className="hidden sm:block">
+                  <Button size="sm" variant="outline">
+                    Mi panel
+                    <ArrowUpRight className="size-3.5" />
+                  </Button>
+                </Link>
+                <span className="sm:hidden">
+                  <LogoutButton compact />
+                </span>
+                <span className="hidden sm:block">
+                  <LogoutButton />
+                </span>
+              </>
             ) : (
               <>
                 <Link to="/login" className="hidden sm:block">

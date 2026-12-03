@@ -1,24 +1,25 @@
-import { CalendarPlus, Clock3 } from 'lucide-react'
+import { CalendarPlus, Clock3, UserRound } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { getApiError } from '@/shared/api/client'
 import { Alert } from '@/shared/components/Alert'
 import { Button } from '@/shared/components/Button'
-import { Field, Input, Select } from '@/shared/components/Field'
+import { DatePickerDias } from '@/shared/components/DatePickerDias'
+import { Field, Select } from '@/shared/components/Field'
 import { Modal } from '@/shared/components/Modal'
 import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
 import {
-  addDaysISO,
   buildDateTime,
   formatCurrency,
   formatDate,
   formatPhone,
-  todayISO,
+  nextOpenDayISO,
 } from '@/shared/lib/format'
 import type { Cita, Disponibilidad } from '@/shared/types'
 import { catalogoApi } from '@/features/catalogo/api'
 import { citasApi } from '@/features/citas/api'
 import { clientesApi } from '@/features/clientes/api'
+import { useAuth } from '@/features/auth/context/AuthContext'
 
 export function CitaFormModal({
   open,
@@ -29,12 +30,15 @@ export function CitaFormModal({
   onClose: () => void
   onCreated: (cita: Cita) => void
 }) {
-  const clientes = useApiData(() => clientesApi.list(1).then((page) => page.data), [open], open)
+  const { user } = useAuth()
+  const esBarbero = user?.rol === 'trabajador'
+  const empleadoPropioId = user?.empleado?.id
+  const clientes = useApiData(() => clientesApi.opciones(), [open], open)
   const catalogo = useApiData(() => catalogoApi.getCatalogo(), [open], open)
 
   const [clienteId, setClienteId] = useState<number | ''>('')
   const [servicioId, setServicioId] = useState<number | ''>('')
-  const [fecha, setFecha] = useState(addDaysISO(todayISO(), 1))
+  const [fecha, setFecha] = useState(nextOpenDayISO())
   const [empleadoId, setEmpleadoId] = useState<number | ''>('')
   const [hora, setHora] = useState('')
   const [saving, setSaving] = useState(false)
@@ -51,19 +55,21 @@ export function CitaFormModal({
 
     setClienteId('')
     setServicioId('')
-    setFecha(addDaysISO(todayISO(), 1))
-    setEmpleadoId('')
+    setFecha(nextOpenDayISO())
+    setEmpleadoId(esBarbero ? (empleadoPropioId ?? '') : '')
     setHora('')
     setError('')
-  }, [open])
+  }, [open, esBarbero, empleadoPropioId])
 
   useEffect(() => {
-    setEmpleadoId('')
+    setEmpleadoId(esBarbero ? (empleadoPropioId ?? '') : '')
     setHora('')
-  }, [servicioId, fecha])
+  }, [servicioId, fecha, esBarbero, empleadoPropioId])
 
   const servicio = catalogo.data?.servicios.find((item) => item.id === Number(servicioId))
-  const empleadosDisponibles = disponibilidad.data?.empleados_disponibles ?? []
+  const empleadosDisponibles = (disponibilidad.data?.empleados_disponibles ?? []).filter(
+    (item) => !esBarbero || item.empleado.id === empleadoPropioId,
+  )
   const empleadoSeleccionado = empleadosDisponibles.find(
     (item) => item.empleado.id === Number(empleadoId),
   )
@@ -114,44 +120,46 @@ export function CitaFormModal({
             {clientes.data?.map((cliente) => (
               <option key={cliente.id} value={cliente.id}>
                 {cliente.nombre}
-                {cliente.telefono ? ` · ${formatPhone(cliente.telefono)}` : ''}
+                {cliente.telefono ? ` - ${formatPhone(cliente.telefono)}` : ''}
               </option>
             ))}
           </Select>
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Servicio" required>
-            <Select
-              value={servicioId}
-              onChange={(event) => setServicioId(Number(event.target.value))}
-              disabled={catalogo.loading}
-              required
-            >
-              <option value="">Selecciona un servicio</option>
-              {catalogo.data?.servicios.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.nombre} · {formatCurrency(item.precio)}
-                </option>
-              ))}
-            </Select>
-          </Field>
+        <Field label="Servicio" required>
+          <Select
+            value={servicioId}
+            onChange={(event) => setServicioId(Number(event.target.value))}
+            disabled={catalogo.loading}
+            required
+          >
+            <option value="">Selecciona un servicio</option>
+            {catalogo.data?.servicios.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nombre} - {formatCurrency(item.precio)}
+              </option>
+            ))}
+          </Select>
+        </Field>
 
-          <Field label="Fecha" required>
-            <Input
-              type="date"
-              min={todayISO()}
-              value={fecha}
-              onChange={(event) => setFecha(event.target.value)}
-              required
-            />
-          </Field>
-        </div>
+        <Field label="Fecha" required>
+          <DatePickerDias value={fecha} onChange={setFecha} count={30} />
+        </Field>
 
         {servicio && (
           <div className="flex items-center gap-2 rounded-xl border border-line/70 bg-ink/40 px-3.5 py-2.5 text-xs text-muted">
             <Clock3 className="size-3.5 text-gold" />
-            {servicio.duracion_min} minutos · {formatCurrency(servicio.precio)}
+            {servicio.duracion_min} minutos - {formatCurrency(servicio.precio)}
+          </div>
+        )}
+
+        {esBarbero && (
+          <div className="flex items-center gap-2 rounded-xl border border-gold/20 bg-gold/5 px-3.5 py-2.5 text-xs text-muted">
+            <UserRound className="size-3.5 text-gold" />
+            La cita se asignará a tu perfil:
+            <span className="font-semibold text-cream">
+              {user?.empleado?.nombre ?? 'tu usuario'}
+            </span>
           </div>
         )}
 
@@ -165,27 +173,31 @@ export function CitaFormModal({
           <Alert tone="error">{disponibilidad.error}</Alert>
         ) : empleadosDisponibles.length === 0 ? (
           <Alert tone="info">
-            No hay barberos disponibles para {formatDate(fecha)}. Prueba otra fecha.
+            {esBarbero
+              ? `No tienes disponibilidad para ${formatDate(fecha)} con este servicio. Prueba otra fecha o servicio.`
+              : `No hay barberos disponibles para ${formatDate(fecha)}. Prueba otra fecha.`}
           </Alert>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Barbero" required>
-              <Select
-                value={empleadoId}
-                onChange={(event) => {
-                  setEmpleadoId(Number(event.target.value))
-                  setHora('')
-                }}
-                required
-              >
-                <option value="">Selecciona un barbero</option>
-                {empleadosDisponibles.map((item) => (
-                  <option key={item.empleado.id} value={item.empleado.id}>
-                    {item.empleado.nombre} · {item.horarios_libres.turnos.length} turnos
-                  </option>
-                ))}
-              </Select>
-            </Field>
+          <div className={esBarbero ? '' : 'grid gap-4 sm:grid-cols-2'}>
+            {!esBarbero && (
+              <Field label="Barbero" required>
+                <Select
+                  value={empleadoId}
+                  onChange={(event) => {
+                    setEmpleadoId(Number(event.target.value))
+                    setHora('')
+                  }}
+                  required
+                >
+                  <option value="">Selecciona un barbero</option>
+                  {empleadosDisponibles.map((item) => (
+                    <option key={item.empleado.id} value={item.empleado.id}>
+                      {item.empleado.nombre} - {item.horarios_libres.turnos.length} turnos
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
 
             <Field label="Horario" required>
               <Select

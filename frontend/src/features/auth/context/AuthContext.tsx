@@ -24,13 +24,30 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+function esConfirmacionPublica() {
+  if (typeof window === 'undefined') return false
+
+  return new URLSearchParams(window.location.search).get('publico') === '1'
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [flujoPublico] = useState(esConfirmacionPublica)
   const [user, setUser] = useState<Usuario | null>(null)
   const [status, setStatus] = useState<AuthStatus>(
-    tokenStorage.get() ? 'loading' : 'anonymous',
+    flujoPublico || !tokenStorage.get() ? 'anonymous' : 'loading',
   )
 
   useEffect(() => {
+    if (flujoPublico) {
+      tokenStorage.clear()
+
+      const url = new URL(window.location.href)
+      url.searchParams.delete('publico')
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+
+      return
+    }
+
     const token = tokenStorage.get()
 
     if (!token) {
@@ -57,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [])
+  }, [flujoPublico])
 
   useEffect(() => {
     const onSessionExpired = () => {

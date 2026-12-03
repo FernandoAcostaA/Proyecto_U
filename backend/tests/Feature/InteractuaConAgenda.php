@@ -8,6 +8,7 @@ use App\Models\HorarioDisponibilidad;
 use App\Models\Rol;
 use App\Models\Servicio;
 use App\Models\Usuario;
+use Illuminate\Support\Carbon;
 
 trait InteractuaConAgenda
 {
@@ -18,6 +19,17 @@ trait InteractuaConAgenda
     protected Cliente $cliente;
 
     protected Usuario $admin;
+
+    protected function fechaHabil(int $dias = 1): Carbon
+    {
+        $fecha = now()->startOfDay()->addDays($dias);
+
+        while ($fecha->isSunday()) {
+            $fecha->addDay();
+        }
+
+        return $fecha;
+    }
 
     protected function prepararAgenda(): void
     {

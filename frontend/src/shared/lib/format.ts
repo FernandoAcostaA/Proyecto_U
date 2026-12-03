@@ -29,6 +29,35 @@ export function todayISO() {
   return toIsoDate(new Date())
 }
 
+export function isSundayISO(value: string) {
+  return parseDate(value).getDay() === 0
+}
+
+export function nextOpenDayISO(value = todayISO()) {
+  let cursor = value
+
+  while (isSundayISO(cursor)) {
+    cursor = addDaysISO(cursor, 1)
+  }
+
+  return cursor
+}
+
+export function openDaysISO(start = todayISO(), count = 14) {
+  const days: string[] = []
+  let cursor = start
+
+  while (days.length < count) {
+    if (!isSundayISO(cursor)) {
+      days.push(cursor)
+    }
+
+    cursor = addDaysISO(cursor, 1)
+  }
+
+  return days
+}
+
 export function addDaysISO(value: string, days: number) {
   const date = parseDate(value)
   date.setDate(date.getDate() + days)

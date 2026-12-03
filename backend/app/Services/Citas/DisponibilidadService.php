@@ -15,6 +15,8 @@ use Illuminate\Support\Carbon;
  *   1. Empleado capacitado para el servicio (servicio_empleado).
  *   2. Empleado dentro de su horario de trabajo (horarios_disponibilidad).
  *   3. Sin citas solapadas del mismo empleado.
+ *   4. Sin atencion los domingos.
+ *   5. Sin horarios que ya pasaron cuando la fecha es hoy.
  *
  * Ninguna de estas reglas vive en el controller.
  */
@@ -27,7 +29,17 @@ class DisponibilidadService
         Cita::expirarVerificacionesPendientes();
 
         $servicio = Servicio::findOrFail($servicioId);
-        $diaSemana = (int) Carbon::parse($fecha)->dayOfWeek;
+        $dia = Carbon::parse($fecha);
+
+        if ($dia->isSunday() || $dia->lt(Carbon::today())) {
+            return [
+                'servicio' => $servicio,
+                'fecha' => $fecha,
+                'empleados' => collect(),
+            ];
+        }
+
+        $diaSemana = (int) $dia->dayOfWeek;
 
         $empleados = $servicio->empleados()
             ->where('empleados.activo', true)
@@ -53,7 +65,7 @@ class DisponibilidadService
     /**
      * Valida si el empleado puede atender el servicio justo en ese horario.
      *
-     * @return array<string, string> lista de errores (vacía si es válido)
+     * @return array<string, string> lista de errores (vacia si es valido)
      */
     public function validarEmpleadoParaHorario(Empleado $empleado, Servicio $servicio, Carbon $inicio, ?int $ignorarCitaId = null): array
     {
@@ -69,28 +81,39 @@ class DisponibilidadService
             $errores['empleado_id'] = 'El empleado seleccionado no esta capacitado para el servicio elegido.';
         }
 
-        $diaSemana = (int) $inicio->dayOfWeek;
-        $minutoInicio = $inicio->hour * 60 + $inicio->minute;
-        $minutoFin = $minutoInicio + (int) $servicio->duracion_min;
+        $esDomingo = $inicio->isSunday();
+        $esPasado = $inicio->lt(now());
 
-        $turnos = $empleado->horariosDisponibilidad
-            ->where('dia_semana', $diaSemana)
-            ->map(fn ($h) => [
-                'inicio' => $this->aMinutos($h->hora_inicio),
-                'fin' => $this->aMinutos($h->hora_fin),
-            ])
-            ->values();
+        if (! $esDomingo && ! $esPasado) {
+            $diaSemana = (int) $inicio->dayOfWeek;
+            $minutoInicio = $inicio->hour * 60 + $inicio->minute;
+            $minutoFin = $minutoInicio + (int) $servicio->duracion_min;
 
-        $dentroDeTurno = $turnos->contains(
-            fn (array $turno) => $minutoInicio >= $turno['inicio'] && $minutoFin <= $turno['fin']
-        );
+            $turnos = $empleado->horariosDisponibilidad
+                ->where('dia_semana', $diaSemana)
+                ->map(fn ($h) => [
+                    'inicio' => $this->aMinutos($h->hora_inicio),
+                    'fin' => $this->aMinutos($h->hora_fin),
+                ])
+                ->values();
 
-        if (! $dentroDeTurno) {
-            $errores['fecha_hora_inicio'] = 'El horario solicitado esta fuera del turno de trabajo del empleado.';
+            $dentroDeTurno = $turnos->contains(
+                fn (array $turno) => $minutoInicio >= $turno['inicio'] && $minutoFin <= $turno['fin']
+            );
+
+            if (! $dentroDeTurno) {
+                $errores['fecha_hora_inicio'] = 'El horario solicitado esta fuera del turno de trabajo del empleado.';
+            }
+
+            if ($this->tieneSolapamiento($empleado, $inicio, $servicio->duracion_min, $ignorarCitaId)) {
+                $errores['fecha_hora_inicio'] = 'El empleado ya tiene una cita en ese horario.';
+            }
         }
 
-        if ($this->tieneSolapamiento($empleado, $inicio, $servicio->duracion_min, $ignorarCitaId)) {
-            $errores['fecha_hora_inicio'] = 'El empleado ya tiene una cita en ese horario.';
+        if ($esPasado) {
+            $errores['fecha_hora_inicio'] = 'La cita debe ser hoy en un horario posterior o en una fecha futura.';
+        } elseif ($esDomingo) {
+            $errores['fecha_hora_inicio'] = 'No se atienden reservas los domingos.';
         }
 
         return $errores;
@@ -105,6 +128,10 @@ class DisponibilidadService
         $diaSemana = (int) $dia->dayOfWeek;
         $duracion = (int) $servicio->duracion_min;
 
+        if ($dia->isSunday() || $dia->lt(Carbon::today())) {
+            return ['bloques_libres' => [], 'turnos' => [], 'turnos_ocupados' => []];
+        }
+
         $turnosDelDia = $empleado->horariosDisponibilidad
             ->where('dia_semana', $diaSemana)
             ->map(fn ($h) => [
@@ -114,7 +141,7 @@ class DisponibilidadService
             ->values();
 
         if ($turnosDelDia->isEmpty()) {
-            return ['bloques_libres' => [], 'turnos' => []];
+            return ['bloques_libres' => [], 'turnos' => [], 'turnos_ocupados' => []];
         }
 
         $ocupadas = $this->citasOcupadasDelDia($empleado, $dia)
@@ -127,6 +154,16 @@ class DisponibilidadService
         foreach ($turnosDelDia as $turno) {
             $bloquesLibres->push(...$this->bloquesLibresEnTurno($turno, $ocupadas->all()));
         }
+
+        $minutoMinimo = $dia->isToday() ? $this->minutoMinimoHoy() : null;
+
+        if ($minutoMinimo !== null) {
+            $bloquesLibres = $bloquesLibres
+                ->map(fn (array $bloque) => [max($bloque[0], $minutoMinimo), $bloque[1]])
+                ->filter(fn (array $bloque) => $bloque[1] > $bloque[0])
+                ->values();
+        }
+
         $bloquesLibres = $bloquesLibres->values();
 
         $turnos = collect();
@@ -138,13 +175,35 @@ class DisponibilidadService
             }
         }
 
+        $todosLosTurnos = collect();
+        foreach ($turnosDelDia as $turno) {
+            $cursor = $turno['inicio'];
+            while ($cursor + $duracion <= $turno['fin']) {
+                if ($minutoMinimo === null || $cursor >= $minutoMinimo) {
+                    $todosLosTurnos->push($this->aHora($cursor));
+                }
+                $cursor += self::GRANULARIDAD_MIN;
+            }
+        }
+
+        $turnosOcupados = $todosLosTurnos->diff($turnos)->values();
+
         return [
             'bloques_libres' => $bloquesLibres->map(fn ($b) => [
                 'inicio' => $this->aHora($b[0]),
                 'fin' => $this->aHora($b[1]),
             ])->all(),
             'turnos' => $turnos->all(),
+            'turnos_ocupados' => $turnosOcupados->all(),
         ];
+    }
+
+    protected function minutoMinimoHoy(): int
+    {
+        $ahora = now();
+        $minutoActual = $ahora->hour * 60 + $ahora->minute + 1;
+
+        return (int) (ceil($minutoActual / self::GRANULARIDAD_MIN) * self::GRANULARIDAD_MIN);
     }
 
     protected function esCapacitado(Empleado $empleado, Servicio $servicio): bool

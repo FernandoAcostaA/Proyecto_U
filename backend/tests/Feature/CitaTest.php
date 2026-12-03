@@ -96,9 +96,41 @@ class CitaTest extends TestCase
             ->assertJsonValidationErrors('empleado_id');
     }
 
+    public function test_no_permite_crear_cita_en_domingo(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        $domingo = now()->startOfWeek()->addDays(6);
+
+        if (! $domingo->isAfter(today())) {
+            $domingo->addWeek();
+        }
+
+        $this->postJson('/api/v1/citas', [
+            'cliente_id' => $this->cliente->id,
+            'empleado_id' => $this->empleado->id,
+            'servicio_id' => $this->servicio->id,
+            'fecha_hora_inicio' => $domingo->setTime(10, 0, 0)->format('Y-m-d H:i:s'),
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors('fecha_hora_inicio');
+    }
+
+    public function test_no_permite_crear_cita_en_el_pasado(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/citas', [
+            'cliente_id' => $this->cliente->id,
+            'empleado_id' => $this->empleado->id,
+            'servicio_id' => $this->servicio->id,
+            'fecha_hora_inicio' => now()->subHour()->format('Y-m-d H:i:s'),
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors('fecha_hora_inicio');
+    }
+
     private function inicio(int $hora): string
     {
-        return now()->addDay()
+        return $this->fechaHabil()
             ->setTime($hora, 0, 0)
             ->format('Y-m-d H:i:s');
     }

@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\StoreEmpleadoRequest;
 use App\Http\Resources\V1\EmpleadoResource;
 use App\Models\Empleado;
 use App\Models\HorarioDisponibilidad;
+use App\Support\TelefonoBolivia;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -106,6 +107,25 @@ class EmpleadoController extends Controller
     public function miPerfil(Request $request): JsonResponse
     {
         $empleado = $request->user()->empleado()->firstOrFail();
+
+        return (new EmpleadoResource($this->cargar($empleado)))->response();
+    }
+
+    public function actualizarMiPerfil(Request $request): JsonResponse
+    {
+        if ($request->has('telefono')) {
+            $request->merge([
+                'telefono' => TelefonoBolivia::normalizar($request->input('telefono')),
+            ]);
+        }
+
+        $data = $request->validate([
+            'nombre' => ['required', 'string', 'max:255'],
+            'telefono' => ['nullable', 'string', 'regex:/^[67]\d{7}$/'],
+        ]);
+
+        $empleado = $request->user()->empleado()->firstOrFail();
+        $empleado->update($data);
 
         return (new EmpleadoResource($this->cargar($empleado)))->response();
     }

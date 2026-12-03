@@ -7,6 +7,12 @@ export const clientesApi = {
     const { data } = await api.get<Paginated<Cliente>>('/clientes', { params: { page } })
     return data
   },
+  opciones: async () => {
+    const { data } = await api.get<{ data: Array<Pick<Cliente, 'id' | 'nombre' | 'telefono'>> }>(
+      '/clientes/opciones',
+    )
+    return data.data
+  },
   create: async (payload: ClientePayload) => {
     const { data } = await api.post<{ data: Cliente }>('/clientes', payload)
     return data.data

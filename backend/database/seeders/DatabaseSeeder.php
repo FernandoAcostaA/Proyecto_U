@@ -32,9 +32,10 @@ class DatabaseSeeder extends Seeder
             $clienteUsuario = $this->usuarioDemo('cliente@blackhound.test', $roles[Rol::CLIENTE]);
 
             if (Cliente::query()->doesntExist()) {
-                $this->datosDemo($trabajador);
+                $this->datosDemo();
             }
 
+            $this->normalizarBarberos();
             $this->vincularUsuarios($trabajador, $clienteUsuario);
         });
 
@@ -77,7 +78,7 @@ class DatabaseSeeder extends Seeder
         return $usuario;
     }
 
-    protected function datosDemo(Usuario $trabajador): void
+    protected function datosDemo(): void
     {
         $servicios = collect([
             ['nombre' => 'Corte clasico', 'duracion_min' => 30, 'precio' => 40.00, 'porcentaje_comision' => 85],
@@ -89,14 +90,12 @@ class DatabaseSeeder extends Seeder
         $empleados = collect([
             ['nombre' => 'Carlos Rojas', 'telefono' => '70010001', 'comision_base' => 35, 'fecha_ingreso' => '2024-03-01'],
             ['nombre' => 'Luis Fernandez', 'telefono' => '70010002', 'comision_base' => 35, 'fecha_ingreso' => '2024-05-10'],
-            ['nombre' => 'Andrea Salazar', 'telefono' => '70010003', 'comision_base' => 40, 'fecha_ingreso' => '2024-08-20'],
+            ['nombre' => 'Andrés Salazar', 'telefono' => '70010003', 'comision_base' => 40, 'fecha_ingreso' => '2024-08-20'],
             ['nombre' => 'Diego Vargas', 'telefono' => '70010004', 'comision_base' => 35, 'fecha_ingreso' => '2025-01-05'],
-            ['nombre' => 'Sofia Mendoza', 'telefono' => '70010005', 'comision_base' => 40, 'fecha_ingreso' => '2025-02-17'],
+            ['nombre' => 'Santiago Mendoza', 'telefono' => '70010005', 'comision_base' => 40, 'fecha_ingreso' => '2025-02-17'],
             ['nombre' => 'Jorge Castro', 'telefono' => '70010006', 'comision_base' => 30, 'fecha_ingreso' => '2025-04-02'],
             ['nombre' => 'Marco Diaz', 'telefono' => '70010007', 'comision_base' => 10, 'fecha_ingreso' => '2025-06-15'],
         ])->map(fn (array $data) => Empleado::create($data));
-
-        $empleados[0]->update(['usuario_id' => $trabajador->id]);
 
         collect([
             ['nombre' => 'Ana Perez', 'telefono' => '71110001', 'email' => 'ana.perez@test.com'],
@@ -122,12 +121,63 @@ class DatabaseSeeder extends Seeder
         $this->asignarHorarios($empleados);
     }
 
+    protected function normalizarBarberos(): void
+    {
+        Empleado::where('telefono', '70010003')->update(['nombre' => 'Andrés Salazar']);
+        Empleado::where('telefono', '70010005')->update(['nombre' => 'Santiago Mendoza']);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function cuentasBarberos(): array
+    {
+        return [
+            '70010001' => 'barbero@blackhound.test',
+            '70010002' => 'luis.fernandez@blackhound.test',
+            '70010003' => 'andres.salazar@blackhound.test',
+            '70010004' => 'diego.vargas@blackhound.test',
+            '70010005' => 'santiago.mendoza@blackhound.test',
+            '70010006' => 'jorge.castro@blackhound.test',
+            '70010007' => 'marco.diaz@blackhound.test',
+        ];
+    }
+
     protected function vincularUsuarios(Usuario $trabajador, Usuario $clienteUsuario): void
     {
-        $empleado = Empleado::where('nombre', 'Carlos Rojas')->first();
+        $rolTrabajador = Rol::where('nombre', Rol::TRABAJADOR)->firstOrFail();
 
-        if ($empleado && ! $empleado->usuario_id) {
-            $empleado->update(['usuario_id' => $trabajador->id]);
+        $carlos = Empleado::where('telefono', '70010001')->first();
+
+        if ($carlos && ! $carlos->usuario_id) {
+            $carlos->update(['usuario_id' => $trabajador->id]);
+        }
+
+        foreach ($this->cuentasBarberos() as $telefono => $email) {
+            $empleado = Empleado::where('telefono', $telefono)->first();
+
+            if (! $empleado) {
+                continue;
+            }
+
+            $usuario = $empleado->usuario;
+
+            if ($usuario && $usuario->email !== $email) {
+                continue;
+            }
+
+            $usuario ??= Usuario::firstOrCreate(
+                ['email' => $email],
+                ['password' => 'secret123', 'rol_id' => $rolTrabajador->id],
+            );
+
+            if ((int) $usuario->rol_id !== (int) $rolTrabajador->id) {
+                $usuario->update(['rol_id' => $rolTrabajador->id]);
+            }
+
+            if (! $empleado->usuario_id) {
+                $empleado->update(['usuario_id' => $usuario->id]);
+            }
         }
 
         $cliente = Cliente::orderBy('id')->first();

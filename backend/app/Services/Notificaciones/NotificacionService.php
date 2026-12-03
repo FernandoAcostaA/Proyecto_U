@@ -25,8 +25,12 @@ class NotificacionService
         );
     }
 
-    public function programarRecordatorio(Cita $cita): Recordatorio
+    public function programarRecordatorio(Cita $cita): ?Recordatorio
     {
+        if ($cita->estado !== Cita::ESTADO_CONFIRMADA) {
+            return null;
+        }
+
         return $this->crearSiNoExiste(
             $cita,
             Recordatorio::TIPO_RECORDATORIO,
@@ -54,6 +58,12 @@ class NotificacionService
 
         if (! $cita) {
             return $this->marcarError($notificacion, 'La notificacion no tiene una cita asociada.');
+        }
+
+        $motivoCancelacion = $this->motivoNoEnvio($notificacion, $cita);
+
+        if ($motivoCancelacion) {
+            return $this->marcarCancelada($notificacion, $motivoCancelacion);
         }
 
         [$canal, $destino] = $this->resolverCanal($cita->cliente, $notificacion->canal);
@@ -152,6 +162,46 @@ class NotificacionService
         return $notificacion;
     }
 
+    protected function motivoNoEnvio(Recordatorio $notificacion, Cita $cita): ?string
+    {
+        if (in_array($cita->estado, [
+            Cita::ESTADO_CANCELADA,
+            Cita::ESTADO_COMPLETADA,
+            Cita::ESTADO_NO_ASISTIO,
+        ], true)) {
+            return 'La cita ya no esta activa.';
+        }
+
+        if ($notificacion->tipo === Recordatorio::TIPO_VERIFICACION) {
+            if ($cita->estado !== Cita::ESTADO_PENDIENTE_VERIFICACION) {
+                return 'La reserva ya no esta pendiente de verificacion.';
+            }
+
+            if (! $cita->verificacion_expira_en || $cita->verificacion_expira_en->isPast()) {
+                return 'El enlace de verificacion expiro.';
+            }
+
+            return null;
+        }
+
+        if ($cita->fecha_hora_inicio?->isPast()) {
+            return 'La cita ya ocurrio.';
+        }
+
+        if (
+            $notificacion->tipo === Recordatorio::TIPO_RECORDATORIO
+            && $cita->estado !== Cita::ESTADO_CONFIRMADA
+        ) {
+            return 'La cita aun no esta confirmada.';
+        }
+
+        if (! $cita->requireReminder()) {
+            return 'La cita no admite recordatorios.';
+        }
+
+        return null;
+    }
+
     /**
      * @return array{0:string, 1:?string}
      */
@@ -202,27 +252,31 @@ class NotificacionService
         $cliente = $cita->cliente?->nombre ?? 'cliente';
         $servicio = $cita->servicio?->nombre ?? 'servicio';
         $empleado = $cita->empleado?->nombre ?? 'barbero';
-        $fecha = $cita->fecha_hora_inicio?->format('d/m/Y H:i') ?? '';
+        $fecha = $cita->fecha_hora_inicio?->format('d/m/Y') ?? '';
+        $hora = $cita->fecha_hora_inicio?->format('H:i') ?? '';
         $total = 'Bs '.number_format((float) ($cita->servicio?->precio ?? 0), 2, '.', ',');
 
         return match ($notificacion->tipo) {
             Recordatorio::TIPO_CONFIRMACION => [
                 'Reserva confirmada - Blackhound',
                 "Hola {$cliente}, tu reserva en Blackhound fue realizada y confirmada. ".
-                "Servicio: {$servicio}. Barbero: {$empleado}. Fecha: {$fecha}. Total: {$total}. Te esperamos.",
+                "Servicio: {$servicio}. Barbero: {$empleado}. Fecha: {$fecha} a las {$hora}. ".
+                "Total: {$total}. Te esperamos.",
             ],
             Recordatorio::TIPO_RECORDATORIO => [
                 'Recordatorio de tu cita - Blackhound',
-                $this->mensajeRecordatorio($notificacion, $cliente, $servicio, $empleado, $fecha),
+                $this->mensajeRecordatorio($notificacion, $cliente, $servicio, $empleado, $fecha, $hora),
             ],
             Recordatorio::TIPO_VERIFICACION => [
                 'Confirma tu reserva - Blackhound',
-                "Hola {$cliente}, confirma tu reserva de {$servicio} con {$empleado} para el {$fecha}. ".
+                "Hola {$cliente}, confirma tu reserva de {$servicio} con {$empleado} ".
+                "para el {$fecha} a las {$hora}. ".
                 'Enlace: '.($notificacion->metadata['url_verificacion'] ?? ''),
             ],
             default => [
                 'Notificacion - Blackhound',
-                "Hola {$cliente}, tienes una novedad sobre tu cita de {$servicio} con {$empleado} para el {$fecha}.",
+                "Hola {$cliente}, tienes una novedad sobre tu cita de {$servicio} con {$empleado} ".
+                "para el {$fecha} a las {$hora}.",
             ],
         };
     }
@@ -233,8 +287,10 @@ class NotificacionService
         string $servicio,
         string $empleado,
         string $fecha,
+        string $hora,
     ): string {
-        $base = "Hola {$cliente}, te recordamos tu cita de {$servicio} con {$empleado} para el {$fecha}.";
+        $base = "Hola {$cliente}, te recordamos que tu cita de {$servicio} con {$empleado} ".
+            "es el {$fecha} a las {$hora}. Te esperamos en Blackhound.";
 
         if (! $notificacion->respuesta_token) {
             return $base;
@@ -257,6 +313,16 @@ class NotificacionService
         $notificacion->update([
             'estado' => Recordatorio::ESTADO_ERROR,
             'error' => $error,
+        ]);
+
+        return $notificacion->fresh();
+    }
+
+    protected function marcarCancelada(Recordatorio $notificacion, string $motivo): Recordatorio
+    {
+        $notificacion->update([
+            'estado' => Recordatorio::ESTADO_CANCELADO,
+            'error' => $motivo,
         ]);
 
         return $notificacion->fresh();

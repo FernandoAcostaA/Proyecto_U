@@ -16,6 +16,7 @@ import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { EmpleadosPage } from '@/features/empleados/pages/EmpleadosPage'
 import { PerfilPage } from '@/features/empleados/pages/PerfilPage'
 import { MisCitasPage } from '@/features/portal/pages/MisCitasPage'
+import { UsuariosPage } from '@/features/usuarios/pages/UsuariosPage'
 import { NotFoundPage } from '@/app/NotFoundPage'
 
 function ScrollManager() {
@@ -83,7 +84,7 @@ export function AppRouter() {
           <Route
             path="clientes"
             element={
-              <RequireRole roles={['admin', 'trabajador']}>
+              <RequireRole roles={['admin']}>
                 <ClientesPage />
               </RequireRole>
             }
@@ -93,6 +94,14 @@ export function AppRouter() {
             element={
               <RequireRole roles={['admin']}>
                 <EmpleadosPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="usuarios"
+            element={
+              <RequireRole roles={['admin']}>
+                <UsuariosPage />
               </RequireRole>
             }
           />

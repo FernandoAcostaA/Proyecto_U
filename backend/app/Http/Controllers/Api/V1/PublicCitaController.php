@@ -21,7 +21,7 @@ class PublicCitaController extends Controller
         $result = $this->service->crear($request->validated());
 
         return response()->json([
-            'message' => 'Reserva creada. Confirma tu telefono para completarla.',
+            'message' => 'Reserva creada. Confirma tu correo o WhatsApp para completarla.',
             'data' => new CitaPublicaResource($result['cita']),
             'verificacion' => [
                 'token' => $result['token'],
@@ -65,6 +65,9 @@ class PublicCitaController extends Controller
     {
         $url = rtrim((string) config('blackhound.frontend_url'), '/').'/reserva/confirmada';
 
-        return redirect()->away($url.'?'.http_build_query(['estado' => $estado]));
+        return redirect()->away($url.'?'.http_build_query([
+            'estado' => $estado,
+            'publico' => 1,
+        ]));
     }
 }

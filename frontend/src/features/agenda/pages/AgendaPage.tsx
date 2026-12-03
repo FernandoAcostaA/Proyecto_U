@@ -21,6 +21,7 @@ import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
 import { getApiError } from '@/shared/api/client'
 import { estadoCitaInfo } from '@/shared/lib/citaStatus'
+import { confirmarAccion, notificarExito } from '@/shared/lib/sweetAlert'
 import {
   addDaysISO,
   endOfWeekISO,
@@ -35,10 +36,14 @@ import { agendaApi } from '@/features/agenda/api'
 import type { AgendaParams } from '@/features/agenda/types'
 import { citasApi } from '@/features/citas/api'
 import { CitaFormModal } from '@/features/citas/components/CitaFormModal'
+import { useAuth } from '@/features/auth/context/AuthContext'
 
 type ViewMode = 'day' | 'week'
 
 export function AgendaPage() {
+  const { user } = useAuth()
+  const esTrabajador = user?.rol === 'trabajador'
+  const puedeCrear = user?.rol === 'admin' || esTrabajador
   const [mode, setMode] = useState<ViewMode>('day')
   const [fecha, setFecha] = useState(todayISO())
   const [empleadoId, setEmpleadoId] = useState('')
@@ -59,7 +64,7 @@ export function AgendaPage() {
   )
 
   const agenda = useApiData(() => agendaApi.get(params), [params])
-  const empleados = useApiData(() => citasApi.empleados(), [])
+  const empleados = useApiData(() => citasApi.empleados(), [], !esTrabajador)
 
   const citas = agenda.data?.dias.flatMap((dia) => dia.citas) ?? []
   const total = agenda.data?.total ?? 0
@@ -72,13 +77,18 @@ export function AgendaPage() {
     setFecha((current) => addDaysISO(current, mode === 'day' ? direction : direction * 7))
   }
 
-  const runAction = async (cita: Cita, action: () => Promise<unknown>) => {
+  const runAction = async (
+    cita: Cita,
+    action: () => Promise<unknown>,
+    successMessage?: string,
+  ) => {
     setActionId(cita.id)
     setActionError('')
 
     try {
       await action()
       await agenda.reload()
+      if (successMessage) notificarExito(successMessage)
     } catch (caught) {
       setActionError(getApiError(caught))
     } finally {
@@ -86,14 +96,35 @@ export function AgendaPage() {
     }
   }
 
-  const cambiarEstado = (cita: Cita, nuevoEstado: EstadoCita) => {
-    if (nuevoEstado === 'cancelada' && !window.confirm('¿Cancelar esta cita?')) return
-    void runAction(cita, () => citasApi.cambiarEstado(cita.id, nuevoEstado))
+  const cambiarEstado = async (cita: Cita, nuevoEstado: EstadoCita) => {
+    if (nuevoEstado === 'cancelada') {
+      const confirmado = await confirmarAccion({
+        title: '¿Cancelar esta cita?',
+        text: 'La cita se marcará como cancelada y no podrá revertirse.',
+        confirmButtonText: 'Sí, cancelar cita',
+        cancelButtonText: 'Volver',
+      })
+      if (!confirmado) return
+    }
+
+    await runAction(
+      cita,
+      () => citasApi.cambiarEstado(cita.id, nuevoEstado),
+      nuevoEstado === 'cancelada' ? 'Cita cancelada' : 'Cita confirmada',
+    )
   }
 
-  const completar = (cita: Cita) => {
-    if (!window.confirm('¿Marcar la cita como completada y registrar el pago?')) return
-    void runAction(cita, () => citasApi.completar(cita.id))
+  const completar = async (cita: Cita) => {
+    const confirmado = await confirmarAccion({
+      title: '¿Completar esta cita?',
+      text: 'Se marcará como completada y se registrará el pago correspondiente.',
+      confirmButtonText: 'Sí, completar',
+      cancelButtonText: 'Volver',
+      icon: 'question',
+    })
+    if (!confirmado) return
+
+    await runAction(cita, () => citasApi.completar(cita.id), 'Cita completada y pago registrado')
   }
 
   return (
@@ -101,7 +132,11 @@ export function AgendaPage() {
       <PageHeader
         eyebrow="Operación diaria"
         title="Agenda"
-        description="Vista diaria y semanal de las citas, filtrada por barbero o estado."
+        description={
+          esTrabajador
+            ? 'Consulta, crea y actualiza únicamente tus citas.'
+            : 'Vista diaria y semanal de las citas, filtrada por barbero o estado.'
+        }
         actions={
           <>
             <Button
@@ -112,9 +147,11 @@ export function AgendaPage() {
             >
               Actualizar
             </Button>
-            <Button size="sm" onClick={() => setModalOpen(true)} icon={<CalendarPlus className="size-3.5" />}>
-              Nueva cita
-            </Button>
+            {puedeCrear && (
+              <Button size="sm" onClick={() => setModalOpen(true)} icon={<CalendarPlus className="size-3.5" />}>
+                Nueva cita
+              </Button>
+            )}
           </>
         }
       />
@@ -169,18 +206,20 @@ export function AgendaPage() {
               ))}
             </div>
 
-            <Select
-              value={empleadoId}
-              onChange={(event) => setEmpleadoId(event.target.value)}
-              className="sm:w-44"
-            >
-              <option value="">Todos los barberos</option>
-              {empleados.data?.map((empleado) => (
-                <option key={empleado.id} value={empleado.id}>
-                  {empleado.nombre}
-                </option>
-              ))}
-            </Select>
+            {!esTrabajador && (
+              <Select
+                value={empleadoId}
+                onChange={(event) => setEmpleadoId(event.target.value)}
+                className="sm:w-44"
+              >
+                <option value="">Todos los barberos</option>
+                {empleados.data?.map((empleado) => (
+                  <option key={empleado.id} value={empleado.id}>
+                    {empleado.nombre}
+                  </option>
+                ))}
+              </Select>
+            )}
 
             <Select
               value={estado}
@@ -220,9 +259,11 @@ export function AgendaPage() {
           title="Agenda libre"
           description="No hay citas en este periodo con los filtros seleccionados."
           action={
-            <Button size="sm" variant="outline" onClick={() => setModalOpen(true)}>
-              Crear una cita
-            </Button>
+            puedeCrear ? (
+              <Button size="sm" variant="outline" onClick={() => setModalOpen(true)}>
+                Crear una cita
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -247,9 +288,9 @@ export function AgendaPage() {
                     key={cita.id}
                     cita={cita}
                     busy={actionId === cita.id}
-                    onConfirm={() => cambiarEstado(cita, 'confirmada')}
-                    onComplete={() => completar(cita)}
-                    onCancel={() => cambiarEstado(cita, 'cancelada')}
+                    onConfirm={() => void cambiarEstado(cita, 'confirmada')}
+                    onComplete={() => void completar(cita)}
+                    onCancel={() => void cambiarEstado(cita, 'cancelada')}
                   />
                 ))}
               </div>
@@ -259,7 +300,7 @@ export function AgendaPage() {
       )}
 
       <CitaFormModal
-        open={modalOpen}
+        open={puedeCrear && modalOpen}
         onClose={() => setModalOpen(false)}
         onCreated={() => void agenda.reload()}
       />

@@ -33,7 +33,7 @@ El diagrama de arquitectura muestra solo una API consumida por "curl / Postman /
 aparece el frontend con el que el cliente reserva y el barbero cobra. Definir con qué se
 construye la interfaz y agregarla al diagrama.
 Corregido
-y en el código del frontend en [ruta-frontend]): Se incorporó formalmente la interfaz web adaptable (frontend)
+y en el código del frontend en la carpeta con el mismo nombre: Se incorporó formalmente la interfaz web adaptable (frontend)
 en React comunicándose vía API REST con el backend en Laravel,
 y se cuenta con el código del frontend listo para incorporar/actualizar en el diagrama de arquitectura.
 
@@ -77,54 +77,74 @@ ya se subio el codigo del frontend y el backend se pueden realizar pruebas inici
 
 **B1.** Carátula: figura "Tutor: PhD. (por definir)". Corregir a Ing. David Serrudo. La carátula
 está repetida.
+corregido, ya se corrigio el nombre
 
 **B2.** Los índices listan dos figuras y dos tablas; el documento tiene cuatro tablas. Falta el
 índice de contenido. Regenerar los tres índices.
+corregido, el indice general, tablas y figuras esta corregido y en formato
 
 **B3.** No existe el diagnóstico. El objetivo específico 1 y la matriz anuncian entrevistas,
 observación con cronómetro, revisión de cuadernos y tres indicadores de línea base. No hay
 resultados ni instrumentos. Es lo primero que revisará el tribunal después de los objetivos.
+corregido, se quito la matriz por que se considera innecesaria para el documento.
 
 **B4.** Capítulos III (propuesta) y IV (conclusiones) sin iniciar.
 
 **B5.** El documento no declara las tecnologías: no dice Laravel ni PostgreSQL, que sí aparecen en
 los diagramas. Agregar la elección y su justificación, y su teoría en el capítulo II.
+corregido, el documento ya señala laravel, postgre, y react
 
 **B6.** Regla de comisiones sin definir. El texto dice 85 % para el barbero y 15 % para la
 barbería. El modelo tiene `comision_base` en el empleado y `porcentaje_comision` en el servicio.
 Escribir la regla: cuál manda, y qué pasa si difieren.
+corregido
+Por regla general de la barbería Blackhound, el 85 % del monto del servicio corresponde al barbero y el 15 % a la barbería.
+si existiera un porcentaje específico configurado en el servicio
+El cálculo se realiza sobre el monto neto cobrado del servicio atendido y se registra de forma automática al consolidar el cobro.
 
 **B7.** Antecedentes nacional y local débiles: un CRM de radiotaxi de 2010 y una propuesta para
 una "empresa de comercio" de 2019 sin enlace. Buscar trabajos bolivianos recientes sobre reservas
 o gestión de servicios, o justificar que no existen.
+corregido en antecedentes nacionales se muestran ejemplos de casos similares, como el de la uagrm donde se hizo un sistema de reservas y recordatorios
 
 **B8.** El texto habla de "siete colaboradores" en total y luego de propietario, administración y
 "7 barberos". Aclarar cuántas personas son.
+corregido
+son total 9 personas 
 
 **B9.** La sección "Antecedentes de la investigación" del capítulo II repite la del capítulo I.
 Consultar en la guía institucional en cuál de los dos capítulos debe ir.
 
+
 ## C. Normas APA 7
 
 **C1.** La lista de referencias no está en orden alfabético (son tres bloques pegados).
+corregido
 
 **C2.** Schwaber y Sutherland (2020) aparece dos veces con enlaces distintos. Dejar una sola.
+corregido
 
 **C3.** "Sommerville (2019), Software engineering, 10th ed.": verificar el año de esa edición.
 Además se citan dos ediciones del mismo libro (2011 y 2019); conviene usar una.
+corregido
 
 **C4.** La referencia de la Organización Internacional del Trabajo (2022) no se cita en el texto.
 Citarla o quitarla.
+corregido
 
 **C5.** Se mezcla "y" con "&" entre autores. Usar "y" en todas.
+corregido
 
 **C6.** Se cita la norma ISO/IEC 25010 en su edición 2011 y se lista también la de 2023. Explicar
 en una línea por qué se usa la anterior (ya está insinuado en la síntesis) y citar la 2023 donde
 corresponda.
+corregido
+
 
 **C7.** Verificar que cada trabajo de grado citado abra desde su enlace y que las cifras citadas
 (35 %, 85 %, 40 clientes) estén en la fuente. Basto Aguirre (2022) y Ojeda Palma (2019) no tienen
 enlace. Guardar el PDF de cada fuente.
+corregido
 
 ## D. Diagramas
 

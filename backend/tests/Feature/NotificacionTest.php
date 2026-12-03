@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
@@ -26,12 +27,26 @@ class NotificacionTest extends TestCase
         Sanctum::actingAs($this->admin);
     }
 
-    public function test_crear_cita_genera_confirmacion_por_whatsapp_y_recordatorio_por_email(): void
+    public function test_cita_pendiente_genera_confirmacion_y_el_recordatorio_solo_al_confirmarla(): void
     {
         $response = $this->postJson('/api/v1/citas', $this->payload())
             ->assertCreated();
 
         $citaId = $response->json('data.id');
+
+        $this->assertDatabaseMissing('recordatorios', [
+            'cita_id' => $citaId,
+            'tipo' => Recordatorio::TIPO_RECORDATORIO,
+        ]);
+
+        $this->patchJson("/api/v1/citas/{$citaId}/estado", [
+            'estado' => Cita::ESTADO_CONFIRMADA,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('recordatorios', [
+            'cita_id' => $citaId,
+            'tipo' => Recordatorio::TIPO_RECORDATORIO,
+        ]);
 
         $this->artisan('notificaciones:procesar')->assertSuccessful();
 
@@ -55,11 +70,24 @@ class NotificacionTest extends TestCase
         $this->assertSame('array', $recordatorio->proveedor);
         $this->assertStringContainsString('/confirmar', $recordatorio->mensaje);
         $this->assertStringContainsString('/cancelar', $recordatorio->mensaje);
+        $this->assertStringContainsString('Te esperamos en Blackhound', $recordatorio->mensaje);
+        $this->assertStringContainsString(
+            $recordatorio->cita->fecha_hora_inicio->format('d/m/Y'),
+            $recordatorio->mensaje,
+        );
+        $this->assertStringContainsString(
+            $recordatorio->cita->fecha_hora_inicio->format('H:i'),
+            $recordatorio->mensaje,
+        );
     }
 
-    public function test_recordatorio_en_email_incluye_botones_de_aceptar_y_cancelar(): void
+    public function test_recordatorio_en_email_incluye_fecha_hora_botones_y_te_esperamos(): void
     {
         $citaId = $this->postJson('/api/v1/citas', $this->payload())->json('data.id');
+
+        $this->patchJson("/api/v1/citas/{$citaId}/estado", [
+            'estado' => Cita::ESTADO_CONFIRMADA,
+        ])->assertOk();
 
         $recordatorio = Recordatorio::where('cita_id', $citaId)
             ->where('tipo', Recordatorio::TIPO_RECORDATORIO)
@@ -87,6 +115,9 @@ class NotificacionTest extends TestCase
         $this->assertStringContainsString('CANCELAR CITA', $html);
         $this->assertStringContainsString($confirmar, $html);
         $this->assertStringContainsString($cancelar, $html);
+        $this->assertStringContainsString('Te esperamos en Blackhound', $html);
+        $this->assertStringContainsString($recordatorio->cita->fecha_hora_inicio->format('d/m/Y'), $html);
+        $this->assertStringContainsString($recordatorio->cita->fecha_hora_inicio->format('H:i'), $html);
     }
 
     public function test_confirmacion_usa_whatsapp_business_cloud_cuando_esta_configurado(): void
@@ -157,6 +188,10 @@ class NotificacionTest extends TestCase
     {
         $citaId = $this->postJson('/api/v1/citas', $this->payload())->json('data.id');
 
+        $this->patchJson("/api/v1/citas/{$citaId}/estado", [
+            'estado' => Cita::ESTADO_CONFIRMADA,
+        ])->assertOk();
+
         $recordatorio = Recordatorio::where('cita_id', $citaId)
             ->where('tipo', Recordatorio::TIPO_RECORDATORIO)
             ->firstOrFail();
@@ -188,6 +223,10 @@ class NotificacionTest extends TestCase
     public function test_cliente_cancela_desde_el_recordatorio(): void
     {
         $citaId = $this->postJson('/api/v1/citas', $this->payload())->json('data.id');
+
+        $this->patchJson("/api/v1/citas/{$citaId}/estado", [
+            'estado' => Cita::ESTADO_CONFIRMADA,
+        ])->assertOk();
 
         $recordatorio = Recordatorio::where('cita_id', $citaId)
             ->where('tipo', Recordatorio::TIPO_RECORDATORIO)
@@ -237,13 +276,107 @@ class NotificacionTest extends TestCase
             ]);
     }
 
+    public function test_recordatorio_de_una_cita_no_confirmada_se_cancela_sin_enviarse(): void
+    {
+        $inicio = $this->fechaHabil(3)->setTime(10, 0);
+
+        $cita = Cita::create([
+            'cliente_id' => $this->cliente->id,
+            'empleado_id' => $this->empleado->id,
+            'servicio_id' => $this->servicio->id,
+            'fecha_hora_inicio' => $inicio,
+            'fecha_hora_fin' => $inicio->copy()->addMinutes(30),
+            'estado' => Cita::ESTADO_PENDIENTE,
+        ]);
+
+        $recordatorio = Recordatorio::create([
+            'cita_id' => $cita->id,
+            'tipo' => Recordatorio::TIPO_RECORDATORIO,
+            'canal' => Recordatorio::CANAL_EMAIL,
+            'destino' => $this->cliente->email,
+            'fecha_envio_programada' => now()->subMinute(),
+            'estado' => Recordatorio::ESTADO_PENDIENTE,
+            'respuesta_token' => Str::random(64),
+        ]);
+
+        $this->artisan('notificaciones:procesar')->assertSuccessful();
+
+        $this->assertDatabaseHas('recordatorios', [
+            'id' => $recordatorio->id,
+            'estado' => Recordatorio::ESTADO_CANCELADO,
+            'error' => 'La cita aun no esta confirmada.',
+        ]);
+    }
+
+    public function test_recordatorio_de_una_cita_pasada_se_cancela_sin_enviarse(): void
+    {
+        $inicio = now()->subDay()->setTime(10, 0);
+
+        $cita = Cita::create([
+            'cliente_id' => $this->cliente->id,
+            'empleado_id' => $this->empleado->id,
+            'servicio_id' => $this->servicio->id,
+            'fecha_hora_inicio' => $inicio,
+            'fecha_hora_fin' => $inicio->copy()->addMinutes(30),
+            'estado' => Cita::ESTADO_CONFIRMADA,
+        ]);
+
+        $recordatorio = Recordatorio::create([
+            'cita_id' => $cita->id,
+            'tipo' => Recordatorio::TIPO_RECORDATORIO,
+            'canal' => Recordatorio::CANAL_EMAIL,
+            'destino' => $this->cliente->email,
+            'fecha_envio_programada' => now()->subMinute(),
+            'estado' => Recordatorio::ESTADO_PENDIENTE,
+            'respuesta_token' => Str::random(64),
+        ]);
+
+        $this->artisan('notificaciones:procesar')->assertSuccessful();
+
+        $this->assertDatabaseHas('recordatorios', [
+            'id' => $recordatorio->id,
+            'estado' => Recordatorio::ESTADO_CANCELADO,
+        ]);
+    }
+
+    public function test_verificacion_de_una_reserva_expirada_se_cancela_sin_enviarse(): void
+    {
+        $inicio = now()->addDay()->setTime(10, 0);
+
+        $cita = Cita::create([
+            'cliente_id' => $this->cliente->id,
+            'empleado_id' => $this->empleado->id,
+            'servicio_id' => $this->servicio->id,
+            'fecha_hora_inicio' => $inicio,
+            'fecha_hora_fin' => $inicio->copy()->addMinutes(30),
+            'estado' => Cita::ESTADO_PENDIENTE_VERIFICACION,
+            'verificacion_expira_en' => now()->subMinute(),
+        ]);
+
+        $recordatorio = Recordatorio::create([
+            'cita_id' => $cita->id,
+            'tipo' => Recordatorio::TIPO_VERIFICACION,
+            'canal' => Recordatorio::CANAL_EMAIL,
+            'destino' => $this->cliente->email,
+            'fecha_envio_programada' => now()->subMinute(),
+            'estado' => Recordatorio::ESTADO_PENDIENTE,
+        ]);
+
+        $this->artisan('notificaciones:procesar')->assertSuccessful();
+
+        $this->assertDatabaseHas('recordatorios', [
+            'id' => $recordatorio->id,
+            'estado' => Recordatorio::ESTADO_CANCELADO,
+        ]);
+    }
+
     private function payload(array $overrides = []): array
     {
         return [
             'cliente_id' => $this->cliente->id,
             'empleado_id' => $this->empleado->id,
             'servicio_id' => $this->servicio->id,
-            'fecha_hora_inicio' => now()->addDays(3)->setTime(10, 0)->format('Y-m-d H:i:s'),
+            'fecha_hora_inicio' => $this->fechaHabil(3)->setTime(10, 0)->format('Y-m-d H:i:s'),
             ...$overrides,
         ];
     }
