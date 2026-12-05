@@ -151,9 +151,13 @@ corregido
 **D1.** El "diagrama de clases" es el modelo de datos redibujado: atributos de tabla, sin métodos,
 sin tipos de relación (asociación, agregación, composición, herencia). El tribunal pregunta la
 diferencia entre ambos (cuestionario de Base de Datos, preguntas 2, 4B y 29).
+corregido
+agregado archivo architec de realizacion del diagrama de clases
 
 **D2.** La base de datos se llama `glamstock` en la arquitectura; el proyecto se llama Blackhound.
 Unificar.
+corregido
+se corrigio el nombre de la arquitectura
 
 **D3.** Faltan casos de uso, actividades, secuencia, componentes y despliegue, que el cronograma
 da por hechos en octubre.
