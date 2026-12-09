@@ -13,7 +13,7 @@ class FotosBarberosDemoSeeder extends Seeder
     {
         $fotos = [
             'Carlos Rojas' => '1.jpg',
-            'Luis Fernandez' => '2.jpg',
+            'Luis Fernández' => '2.jpg',
             'Andrés Salazar' => '3.jpg',
             'Diego Vargas' => '4.jpg',
             'Santiago Mendoza' => '5.jpg',

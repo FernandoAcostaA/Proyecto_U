@@ -77,7 +77,7 @@ class PublicNotificacionController extends Controller
                 ]);
             }
 
-            $cita = $this->citas->cambiarEstado($cita, Cita::ESTADO_CANCELADA);
+            $cita = $this->citas->cancelarPorCliente($cita, 'enlace');
         } elseif ($cita->estado === Cita::ESTADO_PENDIENTE) {
             $cita = $this->citas->cambiarEstado($cita, Cita::ESTADO_CONFIRMADA);
         }

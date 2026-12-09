@@ -98,6 +98,15 @@ export function LoginPage() {
             </div>
           </Field>
 
+          <div className="flex justify-end">
+            <Link
+              to="/recuperar-password"
+              className="text-xs font-bold text-gold transition hover:text-gold-soft"
+            >
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </div>
+
           {error && <Alert tone="error">{error}</Alert>}
 
           <Button type="submit" loading={loading} className="w-full" icon={<ArrowRight className="size-4" />}>

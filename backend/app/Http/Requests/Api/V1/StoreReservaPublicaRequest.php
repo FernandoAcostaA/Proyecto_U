@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1;
 
 use App\Support\TelefonoBolivia;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class StoreReservaPublicaRequest extends FormRequest
@@ -20,6 +21,12 @@ class StoreReservaPublicaRequest extends FormRequest
                 'telefono' => TelefonoBolivia::normalizar($this->input('telefono')),
             ]);
         }
+
+        if ($this->has('email')) {
+            $this->merge([
+                'email' => Str::lower(trim((string) $this->input('email'))) ?: null,
+            ]);
+        }
     }
 
     public function rules(): array
@@ -29,6 +36,7 @@ class StoreReservaPublicaRequest extends FormRequest
             'telefono' => ['required', 'string', 'regex:/^[67]\d{7}$/'],
             'email' => ['nullable', 'email', 'max:255'],
             'consentimiento' => ['required', 'accepted'],
+            'website' => ['prohibited'],
             'empleado_id' => [
                 'required',
                 'integer',

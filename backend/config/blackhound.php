@@ -17,6 +17,10 @@ return [
 
     'notificacion_canal_default' => env('NOTIFICACION_CANAL_DEFAULT', 'email'),
 
+    'notificacion_intentos_max' => (int) env('NOTIFICACION_INTENTOS_MAX', 6),
+
+    'notificacion_reintento_minutos' => (int) env('NOTIFICACION_REINTENTO_MINUTOS', 5),
+
     'notificacion_costos' => [
         'email' => (float) env('NOTIFICACION_COSTO_EMAIL', 0),
         'whatsapp' => (float) env('NOTIFICACION_COSTO_WHATSAPP', 0.05),
@@ -41,8 +45,8 @@ return [
     | Reserva publica con verificacion
     |--------------------------------------------------------------------------
     |
-    | Minutos de vigencia del enlace de confirmacion, maximo de reservas
-    | activas por telefono y horas minimas para que un cliente cancele.
+    | Minutos de vigencia del enlace de confirmacion y horas minimas para
+    | que un cliente cancele o reprograme su cita.
     |
     */
 
@@ -50,7 +54,7 @@ return [
 
     'reserva_verificacion_minutos' => 30,
 
-    'reserva_max_activas_por_cliente' => 2,
+    'cuenta_token_horas' => 24,
 
     'cancelacion_horas_minimas' => 2,
 

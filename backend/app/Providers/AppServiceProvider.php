@@ -40,5 +40,38 @@ class AppServiceProvider extends ServiceProvider
                     'message' => 'Demasiados registros desde esta direccion. Intenta nuevamente en un minuto.',
                 ], 429));
         });
+
+        RateLimiter::for('public-booking', function (Request $request) {
+            $contacto = Str::lower((string) ($request->input('email') ?: $request->input('telefono')));
+
+            return [
+                Limit::perMinute(5)
+                    ->by('ip:'.$request->ip())
+                    ->response(fn () => response()->json([
+                        'message' => 'Demasiadas reservas desde esta direccion. Intenta nuevamente en un minuto.',
+                    ], 429)),
+                Limit::perMinute(5)
+                    ->by('contacto:'.$contacto)
+                    ->response(fn () => response()->json([
+                        'message' => 'Demasiadas reservas para este contacto. Intenta nuevamente en un minuto.',
+                    ], 429)),
+            ];
+        });
+
+        RateLimiter::for('forgot-password', function (Request $request) {
+            return Limit::perMinute(3)
+                ->by(Str::lower((string) $request->input('email')).'|'.$request->ip())
+                ->response(fn () => response()->json([
+                    'message' => 'Demasiadas solicitudes. Intenta nuevamente en un minuto.',
+                ], 429));
+        });
+
+        RateLimiter::for('reset-password', function (Request $request) {
+            return Limit::perMinute(5)
+                ->by($request->ip())
+                ->response(fn () => response()->json([
+                    'message' => 'Demasiados intentos. Intenta nuevamente en un minuto.',
+                ], 429));
+        });
     }
 }

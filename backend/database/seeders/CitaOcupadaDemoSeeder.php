@@ -13,7 +13,7 @@ class CitaOcupadaDemoSeeder extends Seeder
 {
     public function run(): void
     {
-        $empleado = Empleado::where('nombre', 'Marco Diaz')->first();
+        $empleado = Empleado::where('nombre', 'Marco Díaz')->first();
         $servicio = Servicio::where('nombre', 'Corte + barba')->first();
 
         if (! $empleado || ! $servicio) {

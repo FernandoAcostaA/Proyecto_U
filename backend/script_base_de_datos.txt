@@ -4,20 +4,20 @@
 ================================================================================
 
 DATOS DE CONEXION:
-  Base de datos : glamstock
-  Usuario       : glamstock
-  Password      : glamstock_secret
+  Base de datos : blackhound
+  Usuario       : blackhound
+  Password      : blackhound_secret
   Host          : localhost (puerto 5432)
   Servidor      : C:\Program Files\PostgreSQL\17\bin\psql.exe
 
 COMO USARLO:
   Opcion 1 - pgAdmin:
-     Abrir pgAdmin -> doble clic en la base "glamstock" -> click derecho ->
+     Abrir pgAdmin -> doble clic en la base "blackhound" -> click derecho ->
      "Query Tool" -> pegar TODO este archivo -> F5 (Run / Ejecutar).
 
   Opcion 2 - psql (Linea de comandos):
-     set PGPASSWORD=glamstock_secret
-     "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U glamstock -h localhost -d glamstock -f script_base_de_datos.sql
+     set PGPASSWORD=blackhound_secret
+     "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U blackhound -h localhost -d blackhound -f script_base_de_datos.sql
 
 
 ================================================================================

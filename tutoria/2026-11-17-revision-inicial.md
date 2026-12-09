@@ -77,40 +77,45 @@ ya se subio el codigo del frontend y el backend se pueden realizar pruebas inici
 
 **B1.** Carátula: figura "Tutor: PhD. (por definir)". Corregir a Ing. David Serrudo. La carátula
 está repetida.
-corregido, ya se corrigio el nombre
+corregido,En la carátula de proyecto-grado-acosta rev_4.docx (se consignó Tutor: Ing. David Serrudo).
 
 **B2.** Los índices listan dos figuras y dos tablas; el documento tiene cuatro tablas. Falta el
 índice de contenido. Regenerar los tres índices.
 corregido, el indice general, tablas y figuras esta corregido y en formato
 
+
 **B3.** No existe el diagnóstico. El objetivo específico 1 y la matriz anuncian entrevistas,
 observación con cronómetro, revisión de cuadernos y tres indicadores de línea base. No hay
 resultados ni instrumentos. Es lo primero que revisará el tribunal después de los objetivos.
-corregido, se quito la matriz por que se considera innecesaria para el documento.
+corregido, se quito la matriz de operacionalidad por que se considera innecesaria en un proyecto de desarrollo
+tecnologico priorizando el arbol de problemas/solucion.
 
 **B4.** Capítulos III (propuesta) y IV (conclusiones) sin iniciar.
+el cap IV todavia se encuentra en desarrollo el Cap III corregido
 
 **B5.** El documento no declara las tecnologías: no dice Laravel ni PostgreSQL, que sí aparecen en
 los diagramas. Agregar la elección y su justificación, y su teoría en el capítulo II.
-corregido, el documento ya señala laravel, postgre, y react
+corregido
+En Tecnologías de Desarrollo (Cap. I) y Tecnologías de Desarrollo Web (Cap. II) de
 
 **B6.** Regla de comisiones sin definir. El texto dice 85 % para el barbero y 15 % para la
 barbería. El modelo tiene `comision_base` en el empleado y `porcentaje_comision` en el servicio.
 Escribir la regla: cuál manda, y qué pasa si difieren.
 corregido
-Por regla general de la barbería Blackhound, el 85 % del monto del servicio corresponde al barbero y el 15 % a la barbería.
-si existiera un porcentaje específico configurado en el servicio
-El cálculo se realiza sobre el monto neto cobrado del servicio atendido y se registra de forma automática al consolidar el cobro.
+En Situación Problemática y Alcance (Cap. I), Comisión y línea base (Cap. II)
+y Contexto y Estructura de la Barbería / RF17–RF18 (Tabla 11) (Cap. III), estableciendo la regla general
+de 85 % para el barbero y 15 %
+para la barbería sobre el monto neto cobrado del servicio atendido y su parametrización
 
 **B7.** Antecedentes nacional y local débiles: un CRM de radiotaxi de 2010 y una propuesta para
 una "empresa de comercio" de 2019 sin enlace. Buscar trabajos bolivianos recientes sobre reservas
 o gestión de servicios, o justificar que no existen.
-corregido en antecedentes nacionales se muestran ejemplos de casos similares, como el de la uagrm donde se hizo un sistema de reservas y recordatorios
+corregido, En Antecedentes de Trabajos Similares (Cap. I) y Antecedentes Teóricos Relevantes (Cap. II)
 
 **B8.** El texto habla de "siete colaboradores" en total y luego de propietario, administración y
 "7 barberos". Aclarar cuántas personas son.
-corregido
-son total 9 personas 
+En Antecedentes Institucionales y Población y Muestra o Participantes (Cap. I)
+y en Contexto y Estructura de la Barbería / Tabla 5 (Cap. III)
 
 **B9.** La sección "Antecedentes de la investigación" del capítulo II repite la del capítulo I.
 Consultar en la guía institucional en cuál de los dos capítulos debe ir.
@@ -120,61 +125,72 @@ Consultar en la guía institucional en cuál de los dos capítulos debe ir.
 
 **C1.** La lista de referencias no está en orden alfabético (son tres bloques pegados).
 corregido
+En la sección Referencias(unificada en un solo listado alfabético).
 
 **C2.** Schwaber y Sutherland (2020) aparece dos veces con enlaces distintos. Dejar una sola.
-corregido
+corregido En Referencias (dejando una única entrada de Schwaber y Sutherland, 2020).
 
 **C3.** "Sommerville (2019), Software engineering, 10th ed.": verificar el año de esa edición.
 Además se citan dos ediciones del mismo libro (2011 y 2019); conviene usar una.
-corregido
+corregido En las citas del cuerpo y en Referencias de (unificando Sommerville, 2011, 9.ª ed., y eliminando la entrada duplicada/dudosa de 2019)
 
 **C4.** La referencia de la Organización Internacional del Trabajo (2022) no se cita en el texto.
 Citarla o quitarla.
-corregido
+corregido En Referencias de  (se retiró la entrada no citada de la OIT de 2022).
 
 **C5.** Se mezcla "y" con "&" entre autores. Usar "y" en todas.
-corregido
+corregido En las citas narrativas/parentéticas y en Referencias (usando "y" entre autores en español).
 
 **C6.** Se cita la norma ISO/IEC 25010 en su edición 2011 y se lista también la de 2023. Explicar
 en una línea por qué se usa la anterior (ya está insinuado en la síntesis) y citar la 2023 donde
 corresponda.
-corregido
-
+corregido En Calidad del Producto, Pruebas y Usabilidad y Normas Técnicas y Estándares (Cap. II), Requerimientos No Funcionales (Tabla 12) (Cap. III) y Referencias
+(citando ISO/IEC 25010:2011 y 2023 y explicando por qué se conserva la denominación de 2011 para la usabilidad medida con SUS). 
 
 **C7.** Verificar que cada trabajo de grado citado abra desde su enlace y que las cifras citadas
 (35 %, 85 %, 40 clientes) estén en la fuente. Basto Aguirre (2022) y Ojeda Palma (2019) no tienen
 enlace. Guardar el PDF de cada fuente.
-corregido
+corregidoEn Antecedentes de Trabajos Similares (Cap. I), Gestión de Citas, Inasistencia y Recordatorios (Cap. II), Desempeño Actual (Cap. III) y Referencias
+(verificando datos y enlaces en las referencias disponibles).
 
 ## D. Diagramas
 
 **D1.** El "diagrama de clases" es el modelo de datos redibujado: atributos de tabla, sin métodos,
 sin tipos de relación (asociación, agregación, composición, herencia). El tribunal pregunta la
 diferencia entre ambos (cuestionario de Base de Datos, preguntas 2, 4B y 29).
-corregido
+corregido En los diagramas actualizados en el repositorio
 agregado archivo architec de realizacion del diagrama de clases
 
 **D2.** La base de datos se llama `glamstock` en la arquitectura; el proyecto se llama Blackhound.
 Unificar.
-corregido
+corregido En la actualización de diagramas y del proyecto en el repositorio accd29a, 18/11/2026; 9ba7ff5, 04/12/2026) y en el documento
 se corrigio el nombre de la arquitectura
 
 **D3.** Faltan casos de uso, actividades, secuencia, componentes y despliegue, que el cronograma
 da por hechos en octubre.
-
+no corregido
+Los diagramas complementarios de casos de uso, actividades, secuencia, componentes y despliegue
+aún no están completos en el repositorio y se irán incorporando conforme avance el diseño y la implementación
+ 
 **D4.** En el modelo de datos, `comisiones` y `calificaciones` guardan `empleado_id` y
 `servicio_id`, que ya están en la cita. Justificar la redundancia o quitarla (normalización).
+Queda pendiente documentar en el diseño del modelo de datos (Cap. IV) la justificación o normalización de empleado_id y servicio_id en comisiones y calificaciones frente a su relación con cita.
 
 **D5.** La restricción que impide citas solapadas es un buen punto técnico. Documentarla en el
 diseño y preparar su explicación para la defensa.
+Queda pendiente redactar en el diseño técnico (Cap. IV) la especificación formal de la restricción que impide citas solapadas por barbero para su defensa.
 
 **D6.** Subir los archivos fuente de los diagramas, no solo las imágenes.
-
+No corregido — Queda pendiente subir al repositorio todos los archivos fuente editables de los diagramas junto con las imágenes exportadas.
 ## E. Repositorio
 
 **E1.** Renombrar el documento a `docs/02-documento/proyecto-grado-acosta.docx`.
+por corregir
 **E2.** Mover los tres diagramas a `docs/05-diseno/`.
+corregido ya se encuentran los diagramas en la carpeta correspondiente
+
 **E3.** Subir el código del backend, con `README.md` de instalación y `.env.example`.
+pendiente ya se subio el codigo del backend y frontend pero faltan correcciones
 **E4.** Commits frecuentes: hoy hay uno solo.
 
 ## Para la próxima sesión

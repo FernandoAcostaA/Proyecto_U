@@ -2,12 +2,14 @@
 
 namespace App\Services\Auth;
 
-use App\Models\Cliente;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\Clientes\ClienteService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Logica de negocio de autenticacion y registro.
@@ -15,20 +17,16 @@ use Illuminate\Support\Facades\Hash;
  */
 class AuthService
 {
+    public function __construct(protected ClienteService $clientes) {}
+
     /**
-     * Registra un cliente final: crea su ficha en clientes y su acceso al sistema.
+     * Registra un cliente final: reutiliza su ficha si ya existe y crea su acceso.
      */
     public function register(array $data): array
     {
-        return DB::transaction(function () use ($data) {
-            $cliente = Cliente::create([
-                'nombre' => $data['nombre'],
-                'telefono' => $data['telefono'],
-                'email' => $data['email'] ?? null,
-                'consentimiento_aceptado' => true,
-                'consentimiento_en' => now(),
-                'consentimiento_version' => Cliente::CONSENTIMIENTO_VERSION,
-            ]);
+        $resultado = DB::transaction(function () use ($data) {
+            $cliente = $this->clientes->resolverParaRegistro($data);
+            $cliente->aceptarConsentimiento();
 
             $usuario = Usuario::create([
                 'email' => $data['email'],
@@ -40,10 +38,21 @@ class AuthService
 
             return [
                 'usuario' => $usuario->load('rol', 'cliente', 'empleado'),
-                'cliente' => $cliente,
+                'cliente' => $cliente->fresh(),
                 'token' => $this->issueToken($usuario),
             ];
         });
+
+        try {
+            $resultado['usuario']->sendEmailVerificationNotification();
+        } catch (Throwable $e) {
+            Log::error('No se pudo enviar la verificacion de correo', [
+                'usuario_id' => $resultado['usuario']->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return $resultado;
     }
 
     public function login(array $data): array

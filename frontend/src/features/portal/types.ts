@@ -11,3 +11,16 @@ export interface MiCita {
   calificacion?: Record<string, unknown> | null
   enlace_calificacion?: string | null
 }
+
+export interface CrearMiCitaPayload {
+  empleado_id: number
+  servicio_id: number
+  tipo_corte_id?: number
+  fecha_hora_inicio: string
+  consentimiento: boolean
+}
+
+export interface CrearMiCitaResponse {
+  message: string
+  data: MiCita
+}

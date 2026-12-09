@@ -38,7 +38,7 @@ digraph Arquitectura {
     subgraph cluster_datos {
         label="ACCESO A DATOS" ; style="rounded,dashed" ; color="#777777";
         "Modelos Eloquent" [fillcolor="#FADBD8"];
-        "PostgreSQL  glamstock" [fillcolor="#FADBD8", shape=cylinder];
+        "PostgreSQL  blackhound" [fillcolor="#FADBD8", shape=cylinder];
     }
 
     subgraph cluster_jobs {
@@ -76,13 +76,13 @@ digraph Arquitectura {
     "ReporteService" -> "Modelos Eloquent";
     "CalificacionService" -> "Modelos Eloquent";
     "ReservaPublicaService" -> "Modelos Eloquent";
-    "Modelos Eloquent" -> "PostgreSQL  glamstock" [label=" SQL "];
+    "Modelos Eloquent" -> "PostgreSQL  blackhound" [label=" SQL "];
 
     "NotificacionService" -> "EnviarNotificacionJob" [label=" dispatch "];
     "EnviarNotificacionJob" -> "queue:work (worker)" [label=" cola jobs "];
     "queue:work (worker)" -> "EmailCanal / WhatsAppCanal";
-    "queue:work (worker)" -> "PostgreSQL  glamstock" [style=dotted];
+    "queue:work (worker)" -> "PostgreSQL  blackhound" [style=dotted];
     "notificaciones:procesar (scheduler)" -> "EnviarNotificacionJob" [style=dotted, label=" reintenta pendientes "];
-    "reservas:expirar (scheduler)" -> "PostgreSQL  glamstock" [style=dotted, label=" cancela vencidas "];
-    "PostgreSQL  glamstock" -> "EnviarNotificacionJob" [style=dotted, dir=back, label=" registro estado "];
+    "reservas:expirar (scheduler)" -> "PostgreSQL  blackhound" [style=dotted, label=" cancela vencidas "];
+    "PostgreSQL  blackhound" -> "EnviarNotificacionJob" [style=dotted, dir=back, label=" registro estado "];
 }

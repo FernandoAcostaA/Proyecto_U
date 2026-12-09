@@ -19,6 +19,7 @@ export function RegisterPage() {
     email: '',
     password: '',
     passwordConfirmation: '',
+    website: '',
   })
   const [consent, setConsent] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -63,7 +64,14 @@ export function RegisterPage() {
         password: form.password,
         password_confirmation: form.passwordConfirmation,
         consentimiento: consent,
+        website: form.website,
       })
+
+      if (usuario.rol === 'cliente' && !usuario.email_verified) {
+        navigate(`/verificar-email?email=${encodeURIComponent(usuario.email)}`, { replace: true })
+        return
+      }
+
       navigate(roleHome(usuario.rol), { replace: true })
     } catch (caught) {
       setError(getApiError(caught))
@@ -150,6 +158,17 @@ export function RegisterPage() {
               />
             </Field>
           </div>
+
+          <input
+            type="text"
+            name="website"
+            value={form.website}
+            onChange={(event) => update('website', event.target.value)}
+            className="hidden"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+          />
 
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-coal p-3.5">
             <input

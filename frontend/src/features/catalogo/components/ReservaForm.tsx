@@ -1,5 +1,6 @@
 import { CalendarCheck, CheckCircle2, Clock3, Scissors, UserRound } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { getApiError } from '@/shared/api/client'
 import { Alert } from '@/shared/components/Alert'
 import { Avatar } from '@/shared/components/Avatar'
@@ -20,7 +21,9 @@ import {
   normalizePhone,
 } from '@/shared/lib/format'
 import type { Catalogo, Disponibilidad, Empleado } from '@/shared/types'
+import { useAuth } from '@/features/auth/context/AuthContext'
 import { catalogoApi, type ReservaResponse } from '@/features/catalogo/api'
+import { portalApi } from '@/features/portal/api'
 
 function scrollToSchedule(element: HTMLDivElement | null) {
   window.requestAnimationFrame(() => {
@@ -46,6 +49,9 @@ export function ReservaForm({
   initialEmpleadoId?: number
   empleadoSelectionVersion?: number
 }) {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const cliente = user?.rol === 'cliente' && user.email_verified ? user.cliente ?? null : null
   const [servicioId, setServicioId] = useState(initialServiceId ?? 0)
   const [fecha, setFecha] = useState(nextOpenDayISO())
   const [empleadoId, setEmpleadoId] = useState<number | null>(initialEmpleadoId ?? null)
@@ -53,15 +59,29 @@ export function ReservaForm({
   const [nombre, setNombre] = useState('')
   const [telefono, setTelefono] = useState('')
   const [email, setEmail] = useState('')
+  const [website, setWebsite] = useState('')
   const [consentimiento, setConsentimiento] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState<ReservaResponse | null>(null)
   const [avisoServicio, setAvisoServicio] = useState<ServicioAviso | null>(null)
   const horarioRef = useRef<HTMLDivElement>(null)
+  const listaHorariosRef = useRef<HTMLDivElement>(null)
   const servicioIdRef = useRef(servicioId)
   const empleadoIdRef = useRef(empleadoId)
   const lastSelectionVersionRef = useRef(0)
+
+  useEffect(() => {
+    if (!cliente) return
+
+    setNombre(cliente.nombre ?? '')
+    setTelefono(cliente.telefono ?? '')
+    setEmail(cliente.email ?? '')
+
+    if (cliente.consentimiento_aceptado) {
+      setConsentimiento(true)
+    }
+  }, [cliente])
 
   const {
     data: disponibilidad,
@@ -110,6 +130,12 @@ export function ReservaForm({
   useEffect(() => {
     setHora('')
   }, [servicioId, fecha])
+
+  useEffect(() => {
+    window.requestAnimationFrame(() => {
+      listaHorariosRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+    })
+  }, [empleadoId, servicioId, fecha])
 
   useEffect(() => {
     if (!empleadoSelectionVersion || lastSelectionVersionRef.current === empleadoSelectionVersion) {
@@ -168,6 +194,16 @@ export function ReservaForm({
     () => (empleadoId ? barberoSeleccionado?.servicios ?? [] : catalogo.servicios),
     [catalogo.servicios, barberoSeleccionado, empleadoId],
   )
+  const empleadosDisponibles = useMemo(() => {
+    const empleados = disponibilidad?.empleados_disponibles ?? []
+
+    if (!empleadoId) return empleados
+
+    return [
+      ...empleados.filter((item) => item.empleado.id === empleadoId),
+      ...empleados.filter((item) => item.empleado.id !== empleadoId),
+    ]
+  }, [disponibilidad, empleadoId])
   const barberosAlternativos = avisoServicio
     ? catalogo.barberos.filter(
         (barbero) =>
@@ -254,11 +290,17 @@ export function ReservaForm({
     setEmpleadoId(null)
     setHora('')
     setAvisoServicio(null)
-    setNombre('')
-    setTelefono('')
-    setEmail('')
-    setConsentimiento(false)
+    setWebsite('')
     setError('')
+
+    if (cliente) {
+      setConsentimiento(Boolean(cliente.consentimiento_aceptado))
+    } else {
+      setNombre('')
+      setTelefono('')
+      setEmail('')
+      setConsentimiento(false)
+    }
   }
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -285,25 +327,38 @@ export function ReservaForm({
       return
     }
 
-    const telefonoNormalizado = normalizePhone(telefono)
+    let telefonoNormalizado = ''
 
-    if (!isValidBoliviaPhone(telefonoNormalizado)) {
-      setError('Ingresa un celular de Bolivia de 8 dígitos (ej. 78138207).')
-      return
+    if (!cliente) {
+      telefonoNormalizado = normalizePhone(telefono)
+
+      if (!isValidBoliviaPhone(telefonoNormalizado)) {
+        setError('Ingresa un celular de Bolivia de 8 dígitos (ej. 78138207).')
+        return
+      }
     }
 
     setSaving(true)
 
     try {
-      const response = await catalogoApi.crearReserva({
-        nombre: nombre.trim(),
-        telefono: telefonoNormalizado,
-        email: email.trim() || undefined,
-        consentimiento,
-        empleado_id: empleadoId,
-        servicio_id: servicio.id,
-        fecha_hora_inicio: buildDateTime(fecha, hora),
-      })
+      const response = cliente
+        ? await portalApi.crearReserva({
+            empleado_id: empleadoId,
+            servicio_id: servicio.id,
+            fecha_hora_inicio: buildDateTime(fecha, hora),
+            consentimiento,
+          })
+        : await catalogoApi.crearReserva({
+            nombre: nombre.trim(),
+            telefono: telefonoNormalizado,
+            email: email.trim() || undefined,
+            website,
+            consentimiento,
+            empleado_id: empleadoId,
+            servicio_id: servicio.id,
+            fecha_hora_inicio: buildDateTime(fecha, hora),
+          })
+
       setSuccess(response)
     } catch (caught) {
       setError(getApiError(caught))
@@ -320,12 +375,14 @@ export function ReservaForm({
             <CheckCircle2 className="size-8" />
           </span>
           <h3 className="mt-4 font-display text-4xl tracking-wide text-cream">
-            Reserva registrada
+            {cliente ? 'Reserva confirmada' : 'Reserva registrada'}
           </h3>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            {email.trim()
-              ? `Te enviamos un enlace de verificación a ${email.trim()}. Ábrelo para confirmar tu cita.`
-              : 'Te enviamos un enlace de verificación por WhatsApp. Ábrelo para confirmar tu cita.'}
+            {cliente
+              ? 'Tu cita quedó confirmada. Te esperamos en Blackhound.'
+              : email.trim()
+                ? `Te enviamos un enlace de verificación a ${email.trim()}. Ábrelo para confirmar tu cita.`
+                : 'Te enviamos un enlace de verificación por WhatsApp. Ábrelo para confirmar tu cita.'}
           </p>
         </div>
 
@@ -337,21 +394,41 @@ export function ReservaForm({
             <InfoItem label="Barbero" value={success.data.empleado?.nombre ?? 'Por asignar'} />
           </div>
 
-          <div className="rounded-xl border border-gold/20 bg-gold/5 p-4">
-            <p className="text-[11px] font-bold tracking-[0.18em] text-gold uppercase">
-              Confirma desde {email.trim() ? 'tu correo' : 'tu WhatsApp'}
-            </p>
-            <p className="mt-2 text-sm text-muted">
-              {email.trim()
-                ? `Abre el correo enviado a ${email.trim()} y pulsa "Confirmar reserva".`
-                : 'Abre el mensaje enviado a tu WhatsApp y pulsa el enlace de confirmación.'}
-            </p>
-            <p className="mt-2 text-xs text-muted">
-              La cita queda pendiente hasta que confirmes. El enlace expira automáticamente.
-            </p>
-          </div>
+          {cliente ? (
+            <div className="rounded-xl border border-success/25 bg-success/8 p-4">
+              <p className="text-[11px] font-bold tracking-[0.18em] text-success uppercase">
+                Cita confirmada
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                No necesitas verificar nada más. Tu reserva ya está registrada a tu nombre.
+              </p>
+              <p className="mt-2 text-xs text-muted">
+                Puedes revisarla o cancelarla desde Mis citas.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-gold/20 bg-gold/5 p-4">
+              <p className="text-[11px] font-bold tracking-[0.18em] text-gold uppercase">
+                Confirma desde {email.trim() ? 'tu correo' : 'tu WhatsApp'}
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                {email.trim()
+                  ? `Abre el correo enviado a ${email.trim()} y pulsa "Confirmar reserva".`
+                  : 'Abre el mensaje enviado a tu WhatsApp y pulsa el enlace de confirmación.'}
+              </p>
+              <p className="mt-2 text-xs text-muted">
+                La cita queda pendiente hasta que confirmes. El enlace expira automáticamente.
+              </p>
+            </div>
+          )}
 
-          <Button className="w-full" onClick={resetForm}>
+          {cliente && (
+            <Button className="w-full" onClick={() => navigate('/app/mis-citas')}>
+              Ver mis citas
+            </Button>
+          )}
+
+          <Button className="w-full" variant={cliente ? 'outline' : 'primary'} onClick={resetForm}>
             Hacer otra reserva
           </Button>
         </div>
@@ -529,8 +606,11 @@ export function ReservaForm({
               className="py-8"
             />
           ) : (
-            <div className="max-h-[22rem] space-y-3 overflow-y-auto pr-1 scrollbar-thin">
-              {disponibilidad.empleados_disponibles.map((item) => (
+            <div
+              ref={listaHorariosRef}
+              className="max-h-[22rem] space-y-3 overflow-y-auto pr-1 scrollbar-thin"
+            >
+              {empleadosDisponibles.map((item) => (
                 <EmployeeSlots
                   key={item.empleado.id}
                   empleado={item.empleado}
@@ -549,39 +629,67 @@ export function ReservaForm({
           )}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Nombre completo" required>
-            <Input
-              placeholder="Tu nombre"
-              value={nombre}
-              onChange={(event) => setNombre(event.target.value)}
-              required
-            />
-          </Field>
-          <Field
-            label="WhatsApp"
-            hint="Celular de Bolivia, 8 dígitos. Ej. +591 78138207"
-            required
-          >
-            <Input
-              type="tel"
-              inputMode="tel"
-              placeholder="+591 78138207"
-              value={telefono}
-              onChange={(event) => setTelefono(event.target.value)}
-              required
-            />
-          </Field>
-        </div>
+        {cliente ? (
+          <div className="rounded-xl border border-gold/25 bg-gold/5 p-4">
+            <p className="text-[11px] font-bold tracking-[0.18em] text-gold uppercase">
+              Reservando como
+            </p>
+            <p className="mt-1 text-sm font-bold text-cream">{cliente.nombre}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              {[cliente.email, cliente.telefono].filter(Boolean).join(' · ') || 'Datos de tu cuenta'}
+            </p>
+            <p className="mt-2 text-[11px] text-muted">
+              Usamos los datos de tu cuenta. No necesitas escribirlos otra vez.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nombre completo" required>
+                <Input
+                  placeholder="Tu nombre"
+                  value={nombre}
+                  onChange={(event) => setNombre(event.target.value)}
+                  required
+                />
+              </Field>
+              <Field
+                label="WhatsApp"
+                hint="Celular de Bolivia, 8 dígitos. Ej. +591 78138207"
+                required
+              >
+                <Input
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="+591 78138207"
+                  value={telefono}
+                  onChange={(event) => setTelefono(event.target.value)}
+                  required
+                />
+              </Field>
+            </div>
 
-        <Field label="Correo electrónico" hint="Opcional, para enviarte la confirmación.">
-          <Input
-            type="email"
-            placeholder="tu@correo.com"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </Field>
+            <Field label="Correo electrónico" hint="Opcional, para enviarte la confirmación.">
+              <Input
+                type="email"
+                placeholder="tu@correo.com"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </Field>
+          </>
+        )}
+
+        <input
+          type="text"
+          name="website"
+          value={website}
+          onChange={(event) => setWebsite(event.target.value)}
+          className="hidden"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+        />
 
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-ink/40 p-3.5">
           <input
@@ -629,8 +737,9 @@ export function ReservaForm({
           Confirmar reserva
         </Button>
         <p className="text-center text-[11px] text-muted/70">
-          Al reservar recibirás un enlace de verificación por correo o WhatsApp. La cita queda
-          pendiente hasta que confirmes.
+          {cliente
+            ? 'Tu cita se confirma al instante con los datos de tu cuenta.'
+            : 'Al reservar recibirás un enlace de verificación por correo o WhatsApp. La cita queda pendiente hasta que confirmes.'}
         </p>
       </form>
     </Card>
@@ -727,3 +836,7 @@ function InfoItem({ label, value }: { label: string; value: string }) {
     </div>
   )
 }
+
+
+
+

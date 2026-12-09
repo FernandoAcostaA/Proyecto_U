@@ -1,4 +1,4 @@
-import {
+﻿import {
   CalendarHeart,
   CalendarPlus,
   ChevronLeft,
@@ -72,7 +72,7 @@ export function MisCitasPage() {
         title="Mis citas"
         description="Consulta tus próximas visitas, su estado y tu historial."
         actions={
-          <Link to="/#reservar">
+          <Link to="/app/reservar">
             <Button size="sm" icon={<CalendarPlus className="size-3.5" />}>
               Nueva reserva
             </Button>
@@ -94,7 +94,7 @@ export function MisCitasPage() {
           title="Aún no tienes citas"
           description="Reserva tu primer turno y aparecerá aquí con toda la información."
           action={
-            <Link to="/#reservar">
+            <Link to="/app/reservar">
               <Button size="sm" icon={<CalendarPlus className="size-3.5" />}>
                 Reservar ahora
               </Button>
@@ -249,3 +249,4 @@ function CitaCard({
     </Card>
   )
 }
+

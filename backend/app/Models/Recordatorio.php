@@ -52,6 +52,7 @@ class Recordatorio extends Model
         'respondido_en',
         'respuesta',
         'estado',
+        'intentos',
         'metadata',
     ];
 
@@ -62,6 +63,7 @@ class Recordatorio extends Model
             'fecha_envio_programada' => 'datetime',
             'fecha_envio_real' => 'datetime',
             'respondido_en' => 'datetime',
+            'intentos' => 'integer',
             'metadata' => 'array',
         ];
     }

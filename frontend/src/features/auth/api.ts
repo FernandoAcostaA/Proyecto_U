@@ -1,10 +1,12 @@
 import { api } from '@/shared/api/client'
 import type {
+  ForgotPasswordPayload,
   LoginPayload,
   LoginResponse,
   MeResponse,
   RegisterPayload,
   RegisterResponse,
+  ResetPasswordPayload,
 } from '@/features/auth/types'
 
 export const authApi = {
@@ -22,5 +24,17 @@ export const authApi = {
   },
   logout: async () => {
     await api.post('/auth/logout')
+  },
+  forgotPassword: async (payload: ForgotPasswordPayload) => {
+    const { data } = await api.post<{ message: string }>('/auth/forgot-password', payload)
+    return data
+  },
+  resetPassword: async (payload: ResetPasswordPayload) => {
+    const { data } = await api.post<{ message: string }>('/auth/reset-password', payload)
+    return data
+  },
+  resendVerification: async () => {
+    const { data } = await api.post<{ message: string }>('/auth/email/verification-notification')
+    return data
   },
 }

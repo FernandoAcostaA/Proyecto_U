@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1\Auth;
 
 use App\Support\TelefonoBolivia;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
@@ -20,16 +21,23 @@ class RegisterRequest extends FormRequest
                 'telefono' => TelefonoBolivia::normalizar($this->input('telefono')),
             ]);
         }
+
+        if ($this->has('email')) {
+            $this->merge([
+                'email' => Str::lower(trim((string) $this->input('email'))),
+            ]);
+        }
     }
 
     public function rules(): array
     {
         return [
             'nombre' => ['required', 'string', 'max:255'],
-            'telefono' => ['required', 'string', 'regex:/^[67]\d{7}$/', 'unique:clientes,telefono'],
+            'telefono' => ['required', 'string', 'regex:/^[67]\d{7}$/'],
             'email' => ['required', 'email', 'max:255', 'unique:usuarios,email'],
             'password' => ['required', 'confirmed', Password::min(8)],
             'consentimiento' => ['required', 'accepted'],
+            'website' => ['prohibited'],
         ];
     }
 

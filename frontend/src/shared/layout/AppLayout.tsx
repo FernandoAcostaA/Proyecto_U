@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   CalendarHeart,
+  CalendarPlus,
   ClipboardList,
   Globe2,
   LayoutDashboard,
@@ -21,6 +22,7 @@ import { cn } from '@/shared/lib/cn'
 import { roleLabel } from '@/shared/lib/roles'
 import { confirmarCerrarSesion, notificarExito } from '@/shared/lib/sweetAlert'
 import type { Rol } from '@/shared/types'
+import { AvisosBell } from '@/features/avisos/components/AvisosBell'
 import { useAuth } from '@/features/auth/context/AuthContext'
 
 interface NavItem {
@@ -44,7 +46,10 @@ const navigation: Record<Rol, NavItem[]> = {
     { label: 'Citas', to: '/app/citas', icon: ClipboardList },
     { label: 'Mi perfil', to: '/app/perfil', icon: UserRound },
   ],
-  cliente: [{ label: 'Mis citas', to: '/app/mis-citas', icon: CalendarHeart, end: true }],
+  cliente: [
+    { label: 'Mis citas', to: '/app/mis-citas', icon: CalendarHeart, end: true },
+    { label: 'Nueva cita', to: '/app/reservar', icon: CalendarPlus },
+  ],
 }
 
 export function AppLayout() {
@@ -60,6 +65,7 @@ export function AppLayout() {
   if (!user) return null
 
   const items = navigation[user.rol] ?? []
+  const esStaff = user.rol === 'admin' || user.rol === 'trabajador'
   const displayName =
     user.empleado?.nombre ?? user.cliente?.nombre ?? user.email.split('@')[0]
 
@@ -181,16 +187,24 @@ export function AppLayout() {
       )}
 
       <div className="lg:pl-[264px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line/70 bg-ink/85 px-4 backdrop-blur-md lg:hidden">
-          <Brand to="/app" compact />
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            className="rounded-lg border border-line p-2 text-muted"
-            aria-label="Abrir menú"
-          >
-            <Menu className="size-5" />
-          </button>
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line/70 bg-ink/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+          <div className="lg:hidden">
+            <Brand to="/app" compact />
+          </div>
+          <p className="hidden text-[10px] font-bold tracking-[0.22em] text-muted/70 uppercase lg:block">
+            Panel de gestion
+          </p>
+          <div className="flex items-center gap-2">
+            {esStaff && <AvisosBell />}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg border border-line p-2 text-muted lg:hidden"
+              aria-label="Abrir menú"
+            >
+              <Menu className="size-5" />
+            </button>
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-7xl px-4 py-6 pb-16 sm:px-6 lg:px-8 lg:py-9">

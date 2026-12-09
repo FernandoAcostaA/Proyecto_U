@@ -70,10 +70,13 @@ export function confirmarCerrarSesion(): Promise<boolean> {
 }
 
 export function notificarExito(title: string, text?: string): void {
+  const position = typeof window !== 'undefined' && window.innerWidth < 640 ? 'top' : 'top-end'
+
   void Swal.fire(
     withTheme({
       toast: true,
-      position: 'top-end',
+      position,
+      width: 'min(calc(100vw - 2rem), 18rem)',
       icon: 'success',
       title,
       text,

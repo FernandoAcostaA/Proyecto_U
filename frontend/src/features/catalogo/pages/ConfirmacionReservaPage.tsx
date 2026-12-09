@@ -3,13 +3,22 @@ import {
   CircleCheckBig,
   CircleX,
   Clock3,
+  LockKeyhole,
   MessageCircle,
+  UserPlus,
   type LucideIcon,
 } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { getApiError } from '@/shared/api/client'
+import { Alert } from '@/shared/components/Alert'
 import { Badge } from '@/shared/components/Badge'
 import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
+import { Field, Input } from '@/shared/components/Field'
+import { Spinner } from '@/shared/components/Spinner'
+import { useAuth } from '@/features/auth/context/AuthContext'
+import { catalogoApi, type CuentaReservaInfo } from '../api'
 
 type EstadoConfirmacion = 'confirmada' | 'ya_confirmada' | 'expirada' | 'invalida'
 
@@ -63,9 +72,91 @@ const estados: Record<
 
 export function ConfirmacionReservaPage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { login } = useAuth()
   const estado = searchParams.get('estado')
+  const cuentaToken = searchParams.get('cuenta_token')
   const detalle = estados[estado as EstadoConfirmacion] ?? estados.invalida
   const Icon = detalle.icon
+  const mostrarCuenta =
+    Boolean(cuentaToken) && (estado === 'confirmada' || estado === 'ya_confirmada')
+
+  const [cuenta, setCuenta] = useState<CuentaReservaInfo | null>(null)
+  const [cargandoCuenta, setCargandoCuenta] = useState(mostrarCuenta)
+  const [password, setPassword] = useState('')
+  const [passwordConfirmation, setPasswordConfirmation] = useState('')
+  const [creandoCuenta, setCreandoCuenta] = useState(false)
+  const [errorCuenta, setErrorCuenta] = useState('')
+  const [cuentaCreada, setCuentaCreada] = useState(false)
+
+  useEffect(() => {
+    if (!cuentaToken) return
+
+    let active = true
+    setCargandoCuenta(true)
+
+    catalogoApi
+      .getCuentaReserva(cuentaToken)
+      .then((info) => {
+        if (active) setCuenta(info)
+      })
+      .catch((caught) => {
+        if (active) setErrorCuenta(getApiError(caught))
+      })
+      .finally(() => {
+        if (active) setCargandoCuenta(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [cuentaToken])
+
+  const crearCuenta = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    if (!cuentaToken || !cuenta?.email) return
+
+    setErrorCuenta('')
+
+    if (password.length < 8) {
+      setErrorCuenta('La contraseña debe tener al menos 8 caracteres.')
+      return
+    }
+
+    if (password !== passwordConfirmation) {
+      setErrorCuenta('Las contraseñas no coinciden.')
+      return
+    }
+
+    setCreandoCuenta(true)
+
+    try {
+      await catalogoApi.crearCuentaReserva(cuentaToken, {
+        password,
+        password_confirmation: passwordConfirmation,
+      })
+    } catch (caught) {
+      setErrorCuenta(getApiError(caught))
+      setCreandoCuenta(false)
+      return
+    }
+
+    try {
+      const usuario = await login({ email: cuenta.email, password })
+
+      if (usuario.email_verified) {
+        navigate('/app/mis-citas', { replace: true })
+      } else {
+        navigate(`/verificar-email?email=${encodeURIComponent(cuenta.email)}`, { replace: true })
+      }
+    } catch {
+      setCuentaCreada(true)
+      setErrorCuenta('Tu cuenta fue creada, pero no pudimos iniciar sesión automáticamente.')
+    } finally {
+      setCreandoCuenta(false)
+    }
+  }
 
   return (
     <section className="mx-auto flex min-h-[70vh] w-full max-w-3xl items-center px-4 py-16 sm:px-6">
@@ -86,6 +177,114 @@ export function ConfirmacionReservaPage() {
             {detalle.description}
           </p>
         </div>
+
+        {mostrarCuenta && (
+          <div className="border-b border-line/60 bg-coal/30 px-6 py-6 sm:px-10">
+            {cargandoCuenta ? (
+              <Spinner className="py-4" />
+            ) : cuenta?.puede_crear && !cuentaCreada ? (
+              <>
+                <div className="flex items-start gap-3">
+                  <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-gold/30 bg-gold/10 text-gold">
+                    <UserPlus className="size-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-display text-2xl tracking-wide text-cream">
+                      Crea tu cuenta y gestiona tus citas
+                    </h2>
+                    <p className="mt-1 text-sm leading-relaxed text-muted">
+                      Usa el correo{' '}
+                      <span className="font-semibold text-cream">{cuenta.email}</span> para
+                      consultar, reprogramar o cancelar tus reservas.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={crearCuenta} className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <Field label="Contraseña" required>
+                    <Input
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Mínimo 8 caracteres"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      required
+                    />
+                  </Field>
+                  <Field label="Confirmar contraseña" required>
+                    <Input
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Repite tu contraseña"
+                      value={passwordConfirmation}
+                      onChange={(event) => setPasswordConfirmation(event.target.value)}
+                      required
+                    />
+                  </Field>
+
+                  {errorCuenta && (
+                    <Alert tone="error" className="sm:col-span-2" onClose={() => setErrorCuenta('')}>
+                      {errorCuenta}
+                    </Alert>
+                  )}
+
+                  <div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-muted">Puedes omitir este paso y reservar sin cuenta.</p>
+                    <Button
+                      type="submit"
+                      loading={creandoCuenta}
+                      icon={<LockKeyhole className="size-4" />}
+                    >
+                      Crear cuenta
+                    </Button>
+                  </div>
+                </form>
+              </>
+            ) : cuentaCreada ? (
+              <div className="space-y-3">
+                <Alert tone="success">
+                  Tu cuenta fue creada. Inicia sesión con tu correo y contraseña para ver tus citas.
+                </Alert>
+                {errorCuenta && (
+                  <Alert tone="error" onClose={() => setErrorCuenta('')}>
+                    {errorCuenta}
+                  </Alert>
+                )}
+                <Link to="/login">
+                  <Button variant="outline" className="w-full sm:w-auto">
+                    Ir a iniciar sesión
+                  </Button>
+                </Link>
+              </div>
+            ) : cuenta ? (
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="font-display text-2xl tracking-wide text-cream">
+                    {cuenta.motivo === 'sin_email'
+                      ? 'No registramos un correo para esta reserva'
+                      : 'Ya existe una cuenta con este correo'}
+                  </h2>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">
+                    {cuenta.motivo === 'sin_email'
+                      ? 'No es posible crear una cuenta desde esta reserva. Puedes agendar otra cita indicando tu correo.'
+                      : 'Inicia sesión para consultar y gestionar tus citas.'}
+                  </p>
+                </div>
+                {cuenta.motivo !== 'sin_email' && (
+                  <Link to="/login">
+                    <Button variant="outline" className="w-full sm:w-auto">
+                      Iniciar sesión
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            ) : errorCuenta ? (
+              <Alert tone="error" onClose={() => setErrorCuenta('')}>
+                {errorCuenta}
+              </Alert>
+            ) : null}
+          </div>
+        )}
 
         <div className="flex flex-col gap-3 px-6 py-6 sm:flex-row sm:justify-center sm:px-10">
           <Link to="/#reservar">

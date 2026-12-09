@@ -48,8 +48,8 @@ class DatabaseSeeder extends Seeder
     protected function roles(): array
     {
         $descripciones = [
-            Rol::ADMIN => 'Dueno/administrador, acceso total y reportes.',
-            Rol::TRABAJADOR => 'Trabajador/barbero, agenda y atencion de citas.',
+            Rol::ADMIN => 'Dueño/administrador, acceso total y reportes.',
+            Rol::TRABAJADOR => 'Trabajador/barbero, agenda y atención de citas.',
             Rol::CLIENTE => 'Cliente final, reserva y consulta sus citas.',
         ];
 
@@ -81,20 +81,20 @@ class DatabaseSeeder extends Seeder
     protected function datosDemo(): void
     {
         $servicios = collect([
-            ['nombre' => 'Corte clasico', 'duracion_min' => 30, 'precio' => 40.00, 'porcentaje_comision' => 85],
+            ['nombre' => 'Corte clásico', 'duracion_min' => 30, 'precio' => 40.00, 'porcentaje_comision' => 85],
             ['nombre' => 'Corte + barba', 'duracion_min' => 45, 'precio' => 80.00, 'porcentaje_comision' => 85],
             ['nombre' => 'Tinte completo', 'duracion_min' => 90, 'precio' => 80.00, 'porcentaje_comision' => 85],
-            ['nombre' => 'Corte con diseno', 'duracion_min' => 40, 'precio' => 50.00, 'porcentaje_comision' => 85],
+            ['nombre' => 'Corte con diseño', 'duracion_min' => 40, 'precio' => 50.00, 'porcentaje_comision' => 85],
         ])->map(fn (array $data) => Servicio::create($data));
 
         $empleados = collect([
             ['nombre' => 'Carlos Rojas', 'telefono' => '70010001', 'comision_base' => 35, 'fecha_ingreso' => '2024-03-01'],
-            ['nombre' => 'Luis Fernandez', 'telefono' => '70010002', 'comision_base' => 35, 'fecha_ingreso' => '2024-05-10'],
+            ['nombre' => 'Luis Fernández', 'telefono' => '70010002', 'comision_base' => 35, 'fecha_ingreso' => '2024-05-10'],
             ['nombre' => 'Andrés Salazar', 'telefono' => '70010003', 'comision_base' => 40, 'fecha_ingreso' => '2024-08-20'],
             ['nombre' => 'Diego Vargas', 'telefono' => '70010004', 'comision_base' => 35, 'fecha_ingreso' => '2025-01-05'],
             ['nombre' => 'Santiago Mendoza', 'telefono' => '70010005', 'comision_base' => 40, 'fecha_ingreso' => '2025-02-17'],
             ['nombre' => 'Jorge Castro', 'telefono' => '70010006', 'comision_base' => 30, 'fecha_ingreso' => '2025-04-02'],
-            ['nombre' => 'Marco Diaz', 'telefono' => '70010007', 'comision_base' => 10, 'fecha_ingreso' => '2025-06-15'],
+            ['nombre' => 'Marco Díaz', 'telefono' => '70010007', 'comision_base' => 10, 'fecha_ingreso' => '2025-06-15'],
         ])->map(fn (array $data) => Empleado::create($data));
 
         collect([
@@ -111,10 +111,10 @@ class DatabaseSeeder extends Seeder
         ]));
 
         collect([
-            ['nombre' => 'Corte clasico', 'descripcion' => 'Tijera y maquina, acabado natural.'],
+            ['nombre' => 'Corte clásico', 'descripcion' => 'Tijera y máquina, acabado natural.'],
             ['nombre' => 'Fade', 'descripcion' => 'Degradado alto, medio o bajo.'],
             ['nombre' => 'Corte + barba', 'descripcion' => 'Corte personalizado y perfilado de barba.'],
-            ['nombre' => 'Diseno de barba', 'descripcion' => 'Perfilado y arreglo de barba.'],
+            ['nombre' => 'Diseño de barba', 'descripcion' => 'Perfilado y arreglo de barba.'],
         ])->each(fn (array $data) => TipoCorte::create($data));
 
         $this->asignarServicios($empleados, $servicios);

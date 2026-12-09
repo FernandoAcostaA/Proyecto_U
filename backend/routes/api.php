@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\AvisoController;
 use App\Http\Controllers\Api\V1\CalificacionController;
 use App\Http\Controllers\Api\V1\CatalogoController;
 use App\Http\Controllers\Api\V1\CierreCajaController;
@@ -29,6 +30,10 @@ Route::prefix('v1')->group(function () {
             ->middleware('throttle:register');
         Route::post('login', [AuthController::class, 'login'])
             ->middleware('throttle:login');
+        Route::post('forgot-password', [AuthController::class, 'forgotPassword'])
+            ->middleware('throttle:forgot-password');
+        Route::post('reset-password', [AuthController::class, 'resetPassword'])
+            ->middleware('throttle:reset-password');
     });
 
     // Catalogo y reserva publica para clientes (sin login)
@@ -40,7 +45,7 @@ Route::prefix('v1')->group(function () {
         Route::get('disponibilidad', [DisponibilidadController::class, 'porDia']);
 
         Route::post('citas', [PublicCitaController::class, 'store'])
-            ->middleware('throttle:10,1');
+            ->middleware('throttle:public-booking');
 
         Route::post('qr/{referencia}/confirmar', [QrCobroController::class, 'confirmar'])
             ->middleware('throttle:20,1');
@@ -48,6 +53,14 @@ Route::prefix('v1')->group(function () {
         Route::get('citas/confirmar/{token}', [PublicCitaController::class, 'confirmar'])
             ->name('publico.citas.confirmar')
             ->middleware('throttle:20,1');
+
+        Route::get('citas/cuenta/{token}', [PublicCitaController::class, 'cuenta'])
+            ->name('publico.citas.cuenta.show')
+            ->middleware('throttle:20,1');
+
+        Route::post('citas/cuenta/{token}', [PublicCitaController::class, 'crearCuenta'])
+            ->name('publico.citas.cuenta.store')
+            ->middleware('throttle:10,1');
 
         Route::get('citas/notificacion/{token}', [PublicNotificacionController::class, 'show'])
             ->name('publico.citas.notificacion.show')
@@ -72,19 +85,27 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::prefix('auth')->group(function () {
             Route::post('logout', [AuthController::class, 'logout']);
+            Route::post('email/verification-notification', [AuthController::class, 'resendVerification'])
+                ->middleware('throttle:6,1');
         });
 
         Route::get('me', [AuthController::class, 'me']);
 
         // Cliente final autenticado
-        Route::middleware('role:cliente')->group(function () {
+        Route::middleware(['role:cliente', 'verified'])->group(function () {
             Route::get('mis-citas', [MiCitaController::class, 'index']);
+            Route::post('mis-citas', [MiCitaController::class, 'store']);
             Route::post('mis-citas/{cita}/cancelar', [MiCitaController::class, 'cancelar']);
             Route::patch('mis-citas/{cita}/reprogramar', [MiCitaController::class, 'reprogramar']);
         });
 
         // Personal de la barberia (admin y trabajador)
         Route::middleware('role:admin,trabajador')->group(function () {
+            Route::get('avisos', [AvisoController::class, 'index']);
+            Route::get('avisos/no-leidos', [AvisoController::class, 'noLeidos']);
+            Route::patch('avisos/leer-todas', [AvisoController::class, 'marcarTodasLeidas']);
+            Route::patch('avisos/{aviso}/leer', [AvisoController::class, 'marcarLeida']);
+
             Route::get('disponibilidad', [DisponibilidadController::class, 'porDia']);
 
             Route::get('mi-perfil', [EmpleadoController::class, 'miPerfil']);

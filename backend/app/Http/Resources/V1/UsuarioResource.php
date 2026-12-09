@@ -12,6 +12,8 @@ class UsuarioResource extends JsonResource
         return [
             'id' => $this->id,
             'email' => $this->email,
+            'email_verified' => $this->hasVerifiedEmail(),
+            'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'rol_id' => $this->rol_id,
             'rol' => $this->rol?->nombre,
             'rol_descripcion' => $this->rol?->descripcion,

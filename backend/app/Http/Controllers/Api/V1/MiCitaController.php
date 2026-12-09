@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ReprogramarCitaRequest;
+use App\Http\Requests\Api\V1\StoreMiCitaRequest;
 use App\Http\Resources\V1\CitaClienteResource;
 use App\Models\Cita;
 use App\Services\Citas\CitaService;
+use App\Services\Reservas\ReservaContactoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +18,10 @@ use Illuminate\Validation\ValidationException;
  */
 class MiCitaController extends Controller
 {
-    public function __construct(protected CitaService $service) {}
+    public function __construct(
+        protected CitaService $service,
+        protected ReservaContactoService $contactos,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -32,6 +37,35 @@ class MiCitaController extends Controller
             ->paginate();
 
         return CitaClienteResource::collection($citas)->response();
+    }
+
+    public function store(StoreMiCitaRequest $request): JsonResponse
+    {
+        $cliente = $request->user()->cliente;
+
+        if (! $cliente) {
+            throw ValidationException::withMessages([
+                'cliente' => 'Tu usuario no tiene un perfil de cliente asociado.',
+            ]);
+        }
+
+        Cita::expirarVerificacionesPendientes();
+
+        if (! $cliente->consentimiento_aceptado) {
+            $cliente->aceptarConsentimiento();
+        }
+
+        $this->contactos->validarSinReservaActiva($cliente, 'cita');
+
+        $cita = $this->service->crear(
+            [...$request->validated(), 'cliente_id' => $cliente->id],
+            Cita::ESTADO_CONFIRMADA,
+        );
+
+        return response()->json([
+            'message' => 'Reserva confirmada.',
+            'data' => new CitaClienteResource($cita),
+        ], 201);
     }
 
     public function cancelar(Request $request, Cita $cita): JsonResponse
@@ -56,7 +90,7 @@ class MiCitaController extends Controller
             ]);
         }
 
-        $cita = $this->service->cambiarEstado($cita, Cita::ESTADO_CANCELADA);
+        $cita = $this->service->cancelarPorCliente($cita, 'portal');
 
         return response()->json([
             'message' => 'Cita cancelada.',

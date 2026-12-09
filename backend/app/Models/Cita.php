@@ -34,6 +34,8 @@ class Cita extends Model
         'estado',
         'verificacion_token',
         'verificacion_expira_en',
+        'cuenta_token',
+        'cuenta_token_expira_en',
         'calificacion_token',
     ];
 
@@ -43,6 +45,7 @@ class Cita extends Model
             'fecha_hora_inicio' => 'datetime',
             'fecha_hora_fin' => 'datetime',
             'verificacion_expira_en' => 'datetime',
+            'cuenta_token_expira_en' => 'datetime',
         ];
     }
 

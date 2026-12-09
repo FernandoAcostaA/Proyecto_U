@@ -1,4 +1,4 @@
-import { ArrowUpRight, AtSign, CalendarCheck, Clock3, LogIn, MapPin } from 'lucide-react'
+﻿import { ArrowUpRight, AtSign, CalendarCheck, Clock3, LogIn, MapPin } from 'lucide-react'
 import { Link, Outlet } from 'react-router-dom'
 import { Avatar } from '@/shared/components/Avatar'
 import { Brand } from '@/shared/components/Brand'
@@ -13,6 +13,7 @@ export function PublicLayout() {
   const { user, status } = useAuth()
   const displayName =
     user?.empleado?.nombre ?? user?.cliente?.nombre ?? user?.email.split('@')[0] ?? ''
+  const reservaPath = user?.rol === 'cliente' ? '/app/reservar' : '/#reservar'
 
   return (
     <div className="min-h-screen bg-ink">
@@ -26,7 +27,7 @@ export function PublicLayout() {
             <Link to="/#barberos" className="transition hover:text-gold">
               Barberos
             </Link>
-            <Link to="/#reservar" className="transition hover:text-gold">
+            <Link to={reservaPath} className="transition hover:text-gold">
               Reservar
             </Link>
           </nav>
@@ -75,7 +76,7 @@ export function PublicLayout() {
                 </Link>
               </>
             )}
-            <Link to="/#reservar">
+            <Link to={reservaPath}>
               <Button size="sm" icon={<CalendarCheck className="size-3.5" />}>
                 Reservar
               </Button>
@@ -121,7 +122,7 @@ export function PublicLayout() {
               Agenda en línea las 24 horas. Recibirás la confirmación por WhatsApp.
             </p>
             <Link
-              to="/#reservar"
+              to={reservaPath}
               className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-cream transition hover:text-gold"
             >
               Reservar ahora
@@ -136,3 +137,4 @@ export function PublicLayout() {
     </div>
   )
 }
+

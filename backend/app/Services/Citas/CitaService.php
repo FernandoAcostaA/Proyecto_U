@@ -8,6 +8,7 @@ use App\Models\Comision;
 use App\Models\Empleado;
 use App\Models\Servicio;
 use App\Models\TipoCorte;
+use App\Services\Notificaciones\AvisoService;
 use App\Services\Notificaciones\NotificacionService;
 use App\Services\Pagos\PagoService;
 use Illuminate\Support\Carbon;
@@ -25,6 +26,7 @@ class CitaService
         protected DisponibilidadService $disponibilidad,
         protected NotificacionService $notificaciones,
         protected PagoService $pagos,
+        protected AvisoService $avisos,
     ) {}
 
     /**
@@ -83,6 +85,14 @@ class CitaService
         }
 
         return $cita->load(['cliente', 'empleado', 'servicio', 'tipoCorte', 'calificacion']);
+    }
+
+    public function cancelarPorCliente(Cita $cita, string $origen): Cita
+    {
+        $cita = $this->cambiarEstado($cita, Cita::ESTADO_CANCELADA);
+        $this->avisos->citaCanceladaPorCliente($cita, $origen);
+
+        return $cita;
     }
 
     public function reprogramar(Cita $cita, array $data): Cita

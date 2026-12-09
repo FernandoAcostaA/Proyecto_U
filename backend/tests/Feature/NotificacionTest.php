@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Cita;
 use App\Models\Cliente;
 use App\Models\Recordatorio;
+use App\Models\Usuario;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Http;
@@ -245,6 +247,11 @@ class NotificacionTest extends TestCase
             'id' => $recordatorio->id,
             'respuesta' => Recordatorio::RESPUESTA_CANCELAR,
         ]);
+
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_type' => Usuario::class,
+            'notifiable_id' => $this->admin->id,
+        ]);
     }
 
     public function test_historial_de_notificaciones_expone_estado_y_costo(): void
@@ -368,6 +375,72 @@ class NotificacionTest extends TestCase
             'id' => $recordatorio->id,
             'estado' => Recordatorio::ESTADO_CANCELADO,
         ]);
+    }
+
+    public function test_scheduler_procesa_notificaciones_pendientes(): void
+    {
+        $eventos = collect(app(Schedule::class)->events())
+            ->map(fn ($event) => (string) $event->command)
+            ->implode("\n");
+
+        $this->assertStringContainsString('notificaciones:procesar', $eventos);
+    }
+
+    public function test_un_fallo_de_envio_se_reintenta_antes_de_marcarlo_como_error(): void
+    {
+        config([
+            'blackhound.whatsapp.driver' => 'cloud',
+            'blackhound.whatsapp.token' => 'test-token',
+            'blackhound.whatsapp.phone_number_id' => '123456789',
+            'blackhound.notificacion_intentos_max' => 2,
+            'blackhound.notificacion_reintento_minutos' => 5,
+        ]);
+
+        Http::fake([
+            'graph.facebook.com/*' => Http::response(['error' => 'temporal'], 500),
+        ]);
+
+        $inicio = $this->fechaHabil(3)->setTime(10, 0);
+
+        $cita = Cita::create([
+            'cliente_id' => $this->cliente->id,
+            'empleado_id' => $this->empleado->id,
+            'servicio_id' => $this->servicio->id,
+            'fecha_hora_inicio' => $inicio,
+            'fecha_hora_fin' => $inicio->copy()->addMinutes(30),
+            'estado' => Cita::ESTADO_CONFIRMADA,
+        ]);
+
+        $recordatorio = Recordatorio::create([
+            'cita_id' => $cita->id,
+            'tipo' => Recordatorio::TIPO_RECORDATORIO,
+            'canal' => Recordatorio::CANAL_WHATSAPP,
+            'destino' => $this->cliente->telefono,
+            'fecha_envio_programada' => now()->subMinute(),
+            'estado' => Recordatorio::ESTADO_PENDIENTE,
+            'respuesta_token' => Str::random(64),
+        ]);
+
+        $this->artisan('notificaciones:procesar')->assertSuccessful();
+
+        $recordatorio->refresh();
+
+        $this->assertSame(Recordatorio::ESTADO_PENDIENTE, $recordatorio->estado);
+        $this->assertSame(1, $recordatorio->intentos);
+        $this->assertNotNull($recordatorio->error);
+        $this->assertTrue($recordatorio->fecha_envio_programada->isFuture());
+
+        $recordatorio->update([
+            'intentos' => 2,
+            'fecha_envio_programada' => now()->subMinute(),
+        ]);
+
+        $this->artisan('notificaciones:procesar')->assertSuccessful();
+
+        $recordatorio->refresh();
+
+        $this->assertSame(Recordatorio::ESTADO_ERROR, $recordatorio->estado);
+        $this->assertSame(3, $recordatorio->intentos);
     }
 
     private function payload(array $overrides = []): array

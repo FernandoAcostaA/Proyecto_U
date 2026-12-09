@@ -26,8 +26,8 @@ públicas con verificación.
 composer install
 
 # 2. Crear la base de datos y el usuario (como superusuario postgres)
-psql -U postgres -c "CREATE ROLE glamstock LOGIN PASSWORD 'glamstock_secret';"
-psql -U postgres -c "CREATE DATABASE glamstock OWNER glamstock;"
+psql -U postgres -c "CREATE ROLE blackhound LOGIN PASSWORD 'blackhound_secret';"
+psql -U postgres -c "CREATE DATABASE blackhound OWNER blackhound;"
 
 # 3. Configurar el entorno
 cp .env.example .env
@@ -36,9 +36,9 @@ cp .env.example .env
 #   DB_CONNECTION=pgsql
 #   DB_HOST=127.0.0.1
 #   DB_PORT=5432
-#   DB_DATABASE=glamstock
-#   DB_USERNAME=glamstock
-#   DB_PASSWORD=glamstock_secret
+#   DB_DATABASE=blackhound
+#   DB_USERNAME=blackhound
+#   DB_PASSWORD=blackhound_secret
 #   QUEUE_CONNECTION=database
 #   APP_TIMEZONE=America/La_Paz
 #   APP_LOCALE=es
@@ -66,7 +66,7 @@ php artisan serve            # http://127.0.0.1:8000
 
 # 7. Procesar la cola y el scheduler de reservas (en otras terminales)
 php artisan queue:work
-php artisan schedule:work   # reservas:expirar cada minuto
+php artisan schedule:work   # reservas:expirar y notificaciones:procesar cada minuto
 ```
 
 > El control de solapamiento de citas usa una restricción `EXCLUDE` con GIST. La migración habilita
@@ -97,19 +97,19 @@ detalle está en [Datos de prueba](#datos-de-prueba).
 
 ## Tests automáticos (PHPUnit)
 
-Los tests corren sobre una base PostgreSQL dedicada `glamstock_test`
+Los tests corren sobre una base PostgreSQL dedicada `blackhound_test`
 (la restricción `EXCLUDE`/GIST no existe en SQLite) y usan `DatabaseTransactions`, así que no
-borran ni alteran la base de desarrollo `glamstock`.
+borran ni alteran la base de desarrollo `blackhound`.
 
 ```bash
 # 1. Crear la base de pruebas (una sola vez, como superusuario)
-psql -U postgres -c "CREATE DATABASE glamstock_test OWNER glamstock;"
+psql -U postgres -c "CREATE DATABASE blackhound_test OWNER blackhound;"
 
 # 2. Migrar la base de pruebas
 #    bash:
-DB_DATABASE=glamstock_test DB_SEARCH_PATH=public php artisan migrate --force
+DB_DATABASE=blackhound_test DB_SEARCH_PATH=public php artisan migrate --force
 #    PowerShell:
-$env:DB_DATABASE = 'glamstock_test'; $env:DB_SEARCH_PATH = 'public'; php artisan migrate --force
+$env:DB_DATABASE = 'blackhound_test'; $env:DB_SEARCH_PATH = 'public'; php artisan migrate --force
 
 # 3. Ejecutar los tests
 php artisan test
@@ -266,7 +266,9 @@ Las notificaciones se guardan en `recordatorios` con `tipo` (`confirmacion`, `re
 env��a preferentemente por WhatsApp y hace fallback a email; el recordatorio usa el canal por
 defecto configurado. El env��o se procesa con `php artisan queue:work`.
 
-`php artisan notificaciones:procesar` queda como comando manual de reintento.
+`php artisan notificaciones:procesar` se ejecuta automáticamente cada minuto desde el scheduler y
+también sirve como comando manual de reintento. Los envíos fallidos se reintentan con espera
+progresiva antes de quedar en estado `error`.
 
 ```bash
 # Procesar notificaciones pendientes manualmente
@@ -342,7 +344,8 @@ El cliente final puede reservar sin iniciar sesión mediante un flujo de **doble
    `${FRONTEND_URL}/reserva/confirmada?estado=confirmada|ya_confirmada|expirada|invalida`; para
    clientes JSON conserva la respuesta estructurada.
 4. `php artisan reservas:expirar` (programado cada minuto) cancela las reservas vencidas y libera
-   el cupo. El límite por defecto es de **2 reservas activas por teléfono**.
+   el cupo. Cada correo o teléfono puede tener **solo una reserva activa**; si ya existe una, la API
+   responde `422` con un mensaje que el formulario muestra como alerta.
 
 El cliente registrado puede consultar, cancelar y reprogramar sus citas:
 

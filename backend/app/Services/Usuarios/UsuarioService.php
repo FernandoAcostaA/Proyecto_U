@@ -8,12 +8,14 @@ use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class UsuarioService
 {
     public function crear(array $data): Usuario
     {
-        return DB::transaction(function () use ($data) {
+        $usuario = DB::transaction(function () use ($data) {
             $rol = Rol::findOrFail($data['rol_id']);
 
             $usuario = Usuario::create([
@@ -26,6 +28,19 @@ class UsuarioService
 
             return $usuario->load('rol', 'empleado', 'cliente');
         });
+
+        if ($usuario->isCliente() && ! $usuario->hasVerifiedEmail()) {
+            try {
+                $usuario->sendEmailVerificationNotification();
+            } catch (Throwable $e) {
+                Log::error('No se pudo enviar la verificacion de correo', [
+                    'usuario_id' => $usuario->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return $usuario;
     }
 
     public function actualizar(Usuario $usuario, array $data): Usuario

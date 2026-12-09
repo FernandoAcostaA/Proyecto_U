@@ -457,15 +457,21 @@ function BarberCard({
 
   return (
     <Card hover className="group flex h-full flex-col overflow-hidden">
-      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-[#211d15] via-[#16161a] to-[#101013]">
+      <div className="relative aspect-[4/3] overflow-hidden">
         {barbero.foto ? (
           <img
             src={barbero.foto}
             alt={barbero.nombre}
             className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.04]"
+            style={{
+              maskImage:
+                'linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.35) 12%, black 32%)',
+              WebkitMaskImage:
+                'linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.35) 12%, black 32%)',
+            }}
           />
         ) : (
-          <div className="relative flex h-full w-full items-center justify-center bg-grid">
+          <div className="relative flex h-full w-full items-center justify-center bg-gradient-to-br from-[#211d15] via-[#16161a] to-[#101013] bg-grid">
             <span className="font-display text-7xl tracking-wider text-gold/25">
               {getInitials(barbero.nombre)}
             </span>
@@ -473,7 +479,6 @@ function BarberCard({
           </div>
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-smoke via-smoke/10 to-transparent" />
         <div className="absolute -top-10 -right-10 size-32 rounded-full border border-gold/15" />
 
         <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full border border-white/10 bg-ink/75 px-2.5 py-1 text-[10px] font-bold text-cream backdrop-blur">

@@ -12,6 +12,18 @@ export interface RegisterPayload {
   password: string
   password_confirmation: string
   consentimiento: boolean
+  website?: string
+}
+
+export interface ForgotPasswordPayload {
+  email: string
+}
+
+export interface ResetPasswordPayload {
+  email: string
+  token: string
+  password: string
+  password_confirmation: string
 }
 
 export interface LoginResponse {

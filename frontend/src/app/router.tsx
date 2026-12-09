@@ -5,8 +5,13 @@ import { HomeRedirect } from '@/shared/layout/HomeRedirect'
 import { PublicLayout } from '@/shared/layout/PublicLayout'
 import { RequireAuth } from '@/shared/layout/RequireAuth'
 import { RequireRole } from '@/shared/layout/RequireRole'
+import { RequireVerified } from '@/shared/layout/RequireVerified'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { RegisterPage } from '@/features/auth/pages/RegisterPage'
+import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage'
+import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage'
+import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage'
+import { EmailVerifiedPage } from '@/features/auth/pages/EmailVerifiedPage'
 import { AgendaPage } from '@/features/agenda/pages/AgendaPage'
 import { CatalogoPage } from '@/features/catalogo/pages/CatalogoPage'
 import { ConfirmacionReservaPage } from '@/features/catalogo/pages/ConfirmacionReservaPage'
@@ -16,6 +21,7 @@ import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { EmpleadosPage } from '@/features/empleados/pages/EmpleadosPage'
 import { PerfilPage } from '@/features/empleados/pages/PerfilPage'
 import { MisCitasPage } from '@/features/portal/pages/MisCitasPage'
+import { NuevaReservaPage } from '@/features/portal/pages/NuevaReservaPage'
 import { UsuariosPage } from '@/features/usuarios/pages/UsuariosPage'
 import { NotFoundPage } from '@/app/NotFoundPage'
 
@@ -47,6 +53,10 @@ export function AppRouter() {
 
         <Route path="/login" element={<LoginPage />} />
         <Route path="/registro" element={<RegisterPage />} />
+        <Route path="/recuperar-password" element={<ForgotPasswordPage />} />
+        <Route path="/restablecer-password" element={<ResetPasswordPage />} />
+        <Route path="/verificar-email" element={<VerifyEmailPage />} />
+        <Route path="/email/verificado" element={<EmailVerifiedPage />} />
 
         <Route
           path="/app"
@@ -114,10 +124,22 @@ export function AppRouter() {
             }
           />
           <Route
+            path="reservar"
+            element={
+              <RequireRole roles={['cliente']}>
+                <RequireVerified>
+                  <NuevaReservaPage />
+                </RequireVerified>
+              </RequireRole>
+            }
+          />
+          <Route
             path="mis-citas"
             element={
               <RequireRole roles={['cliente']}>
-                <MisCitasPage />
+                <RequireVerified>
+                  <MisCitasPage />
+                </RequireVerified>
               </RequireRole>
             }
           />

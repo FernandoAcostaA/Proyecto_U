@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreCuentaReservaRequest;
 use App\Http\Requests\Api\V1\StoreReservaPublicaRequest;
 use App\Http\Resources\V1\CitaPublicaResource;
 use App\Services\Reservas\ReservaPublicaService;
@@ -23,11 +24,6 @@ class PublicCitaController extends Controller
         return response()->json([
             'message' => 'Reserva creada. Confirma tu correo o WhatsApp para completarla.',
             'data' => new CitaPublicaResource($result['cita']),
-            'verificacion' => [
-                'token' => $result['token'],
-                'url' => $result['url'],
-                'expira_en' => $result['expira_en']->toIso8601String(),
-            ],
         ], 201);
     }
 
@@ -40,7 +36,9 @@ class PublicCitaController extends Controller
                 throw $e;
             }
 
-            return $this->redirigirConfirmacion('ya_confirmada');
+            $cita = $this->service->buscarPorTokenVerificacion($token);
+
+            return $this->redirigirConfirmacion('ya_confirmada', $cita?->cuenta_token);
         } catch (HttpExceptionInterface $e) {
             if ($request->expectsJson()) {
                 throw $e;
@@ -52,7 +50,7 @@ class PublicCitaController extends Controller
         }
 
         if (! $request->expectsJson()) {
-            return $this->redirigirConfirmacion('confirmada');
+            return $this->redirigirConfirmacion('confirmada', $cita->cuenta_token);
         }
 
         return response()->json([
@@ -61,13 +59,37 @@ class PublicCitaController extends Controller
         ]);
     }
 
-    protected function redirigirConfirmacion(string $estado): RedirectResponse
+    public function cuenta(string $token): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->service->infoCuenta($token),
+        ]);
+    }
+
+    public function crearCuenta(StoreCuentaReservaRequest $request, string $token): JsonResponse
+    {
+        $usuario = $this->service->crearCuenta($token, $request->validated());
+
+        return response()->json([
+            'message' => 'Cuenta creada correctamente.',
+            'data' => [
+                'email' => $usuario->email,
+            ],
+        ], 201);
+    }
+
+    protected function redirigirConfirmacion(string $estado, ?string $cuentaToken = null): RedirectResponse
     {
         $url = rtrim((string) config('blackhound.frontend_url'), '/').'/reserva/confirmada';
-
-        return redirect()->away($url.'?'.http_build_query([
+        $parametros = [
             'estado' => $estado,
             'publico' => 1,
-        ]));
+        ];
+
+        if ($cuentaToken) {
+            $parametros['cuenta_token'] = $cuentaToken;
+        }
+
+        return redirect()->away($url.'?'.http_build_query($parametros));
     }
 }

@@ -23,6 +23,8 @@ export interface Cliente {
 export interface Usuario {
   id: number
   email: string
+  email_verified: boolean
+  email_verified_at?: string | null
   rol_id: number
   rol: Rol
   rol_descripcion?: string | null

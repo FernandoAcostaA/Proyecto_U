@@ -10,6 +10,7 @@ use App\Services\Notificaciones\Canales\CanalNotificacion;
 use App\Services\Notificaciones\Canales\EmailCanal;
 use App\Services\Notificaciones\Canales\WhatsAppCanal;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -40,11 +41,14 @@ class NotificacionService
 
     public function programarVerificacion(Cita $cita, string $url): Recordatorio
     {
-        return $this->crearSiNoExiste(
+        $notificacion = $this->crearSiNoExiste(
             $cita,
             Recordatorio::TIPO_VERIFICACION,
             metadata: ['url_verificacion' => $url],
+            encolar: false,
         );
+
+        return $this->enviar($notificacion);
     }
 
     public function enviar(Recordatorio $notificacion): Recordatorio
@@ -53,6 +57,27 @@ class NotificacionService
             return $notificacion;
         }
 
+        $lock = Cache::lock("notificacion:{$notificacion->id}", 300);
+
+        if (! $lock->get()) {
+            return $notificacion->fresh() ?? $notificacion;
+        }
+
+        try {
+            $notificacion->refresh();
+
+            if ($notificacion->estado !== Recordatorio::ESTADO_PENDIENTE) {
+                return $notificacion;
+            }
+
+            return $this->enviarNotificacion($notificacion);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    protected function enviarNotificacion(Recordatorio $notificacion): Recordatorio
+    {
         $notificacion->loadMissing('cita.cliente', 'cita.empleado', 'cita.servicio');
         $cita = $notificacion->cita;
 
@@ -71,6 +96,9 @@ class NotificacionService
         if (! $destino) {
             return $this->marcarError($notificacion, 'El cliente no tiene un destino de contacto configurado.');
         }
+
+        $notificacion->increment('intentos');
+        $notificacion->refresh();
 
         [$asunto, $mensaje] = $this->construirMensaje($notificacion);
 
@@ -93,10 +121,11 @@ class NotificacionService
             Log::error('No se pudo enviar la notificacion', [
                 'recordatorio_id' => $notificacion->id,
                 'canal' => $canal,
+                'intentos' => $notificacion->intentos,
                 'error' => $e->getMessage(),
             ]);
 
-            $this->marcarError($notificacion, $e->getMessage());
+            $this->marcarError($notificacion, $e->getMessage(), reintentar: true);
         }
 
         return $notificacion->fresh();
@@ -129,6 +158,7 @@ class NotificacionService
         ?Carbon $programada = null,
         array $metadata = [],
         ?string $canalPreferido = null,
+        bool $encolar = true,
     ): Recordatorio {
         $existente = $cita->recordatorios()
             ->where('tipo', $tipo)
@@ -156,8 +186,10 @@ class NotificacionService
             'metadata' => $metadata === [] ? null : $metadata,
         ]);
 
-        EnviarNotificacionJob::dispatch($notificacion->fresh())
-            ->delay($programada);
+        if ($encolar) {
+            EnviarNotificacionJob::dispatch($notificacion->fresh())
+                ->delay($programada);
+        }
 
         return $notificacion;
     }
@@ -308,8 +340,25 @@ class NotificacionService
         return $base." Confirma aqui: {$confirmar} Cancela aqui: {$cancelar}";
     }
 
-    protected function marcarError(Recordatorio $notificacion, string $error): Recordatorio
-    {
+    protected function marcarError(
+        Recordatorio $notificacion,
+        string $error,
+        bool $reintentar = false,
+    ): Recordatorio {
+        $maximos = max(1, (int) config('blackhound.notificacion_intentos_max', 6));
+
+        if ($reintentar && $notificacion->intentos < $maximos) {
+            $minutos = max(1, (int) config('blackhound.notificacion_reintento_minutos', 5));
+
+            $notificacion->update([
+                'estado' => Recordatorio::ESTADO_PENDIENTE,
+                'error' => $error,
+                'fecha_envio_programada' => now()->addMinutes($minutos * max(1, $notificacion->intentos)),
+            ]);
+
+            return $notificacion->fresh();
+        }
+
         $notificacion->update([
             'estado' => Recordatorio::ESTADO_ERROR,
             'error' => $error,

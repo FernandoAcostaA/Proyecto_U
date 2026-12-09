@@ -174,8 +174,11 @@
   color: var(--color-muted);
 }
 
+body.swal2-toast-shown .swal2-container {
+  height: auto !important;
+}
+
 .bh-swal-toast {
-  width: min(100% - 2rem, 22rem);
   border: 1px solid var(--color-line);
   border-radius: 1rem;
   padding: 0.85rem 1rem;
