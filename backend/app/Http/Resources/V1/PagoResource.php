@@ -14,7 +14,9 @@ class PagoResource extends JsonResource
             'cita' => $this->whenLoaded('cita', fn () => [
                 'id' => $this->cita?->id,
                 'cliente' => $this->cita?->cliente?->nombre,
+                'empleado' => $this->cita?->empleado?->nombre,
                 'servicio' => $this->cita?->servicio?->nombre,
+                'fecha_hora_inicio' => $this->cita?->fecha_hora_inicio?->toIso8601String(),
             ]),
             'monto' => $this->monto,
             'metodo' => $this->metodo,

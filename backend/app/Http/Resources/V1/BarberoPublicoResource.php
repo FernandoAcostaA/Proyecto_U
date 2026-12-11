@@ -14,6 +14,8 @@ class BarberoPublicoResource extends JsonResource
             'nombre' => $this->nombre,
             'foto' => $this->fotoUrl(),
             'calificacion_promedio' => $this->calificacionPromedio(),
+            'calificacion_barbero_promedio' => $this->calificacionBarberoPromedio(),
+            'calificacion_atencion_promedio' => $this->calificacionAtencionPromedio(),
             'total_calificaciones' => $this->totalCalificaciones(),
             'servicios' => ServicioPublicoResource::collection($this->whenLoaded('servicios')),
         ];
@@ -26,6 +28,24 @@ class BarberoPublicoResource extends JsonResource
         }
 
         return round((float) ($this->calificaciones_avg_estrellas ?? 0), 2);
+    }
+
+    protected function calificacionBarberoPromedio(): ?float
+    {
+        if (! array_key_exists('calificaciones_avg_estrellas_barbero', $this->resource->getAttributes())) {
+            return null;
+        }
+
+        return round((float) ($this->calificaciones_avg_estrellas_barbero ?? 0), 2);
+    }
+
+    protected function calificacionAtencionPromedio(): ?float
+    {
+        if (! array_key_exists('calificaciones_avg_estrellas_atencion', $this->resource->getAttributes())) {
+            return null;
+        }
+
+        return round((float) ($this->calificaciones_avg_estrellas_atencion ?? 0), 2);
     }
 
     protected function totalCalificaciones(): ?int

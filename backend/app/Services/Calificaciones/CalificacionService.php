@@ -9,6 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Registro de calificaciones (estrellas 1-5) sobre citas completadas.
+ * Se valora el servicio, el trabajo del barbero y su atencion.
  * Una cita solo puede calificarse una vez, sin importar el origen.
  */
 class CalificacionService
@@ -33,6 +34,8 @@ class CalificacionService
                 'empleado_id' => $cita->empleado_id,
                 'servicio_id' => $cita->servicio_id,
                 'estrellas' => $data['estrellas'],
+                'estrellas_barbero' => $data['estrellas_barbero'] ?? $data['estrellas'],
+                'estrellas_atencion' => $data['estrellas_atencion'] ?? $data['estrellas'],
                 'comentario' => $data['comentario'] ?? null,
                 'origen' => $origen,
             ]);

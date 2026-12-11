@@ -19,6 +19,8 @@ class EmpleadoResource extends JsonResource
             'fecha_ingreso' => $this->fecha_ingreso?->toDateString(),
             'activo' => (bool) $this->activo,
             'calificacion_promedio' => $this->calificacionPromedio(),
+            'calificacion_barbero_promedio' => $this->calificacionBarberoPromedio(),
+            'calificacion_atencion_promedio' => $this->calificacionAtencionPromedio(),
             'total_calificaciones' => $this->totalCalificaciones(),
             'servicios' => ServicioResource::collection($this->whenLoaded('servicios')),
             'horarios' => HorarioDisponibilidadResource::collection($this->whenLoaded('horariosDisponibilidad')),
@@ -33,6 +35,24 @@ class EmpleadoResource extends JsonResource
         }
 
         return round((float) ($this->calificaciones_avg_estrellas ?? 0), 2);
+    }
+
+    protected function calificacionBarberoPromedio(): ?float
+    {
+        if (! array_key_exists('calificaciones_avg_estrellas_barbero', $this->resource->getAttributes())) {
+            return null;
+        }
+
+        return round((float) ($this->calificaciones_avg_estrellas_barbero ?? 0), 2);
+    }
+
+    protected function calificacionAtencionPromedio(): ?float
+    {
+        if (! array_key_exists('calificaciones_avg_estrellas_atencion', $this->resource->getAttributes())) {
+            return null;
+        }
+
+        return round((float) ($this->calificaciones_avg_estrellas_atencion ?? 0), 2);
     }
 
     protected function totalCalificaciones(): ?int

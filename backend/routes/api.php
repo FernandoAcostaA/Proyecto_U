@@ -142,6 +142,7 @@ Route::prefix('v1')->group(function () {
             Route::apiResource('clientes', ClienteController::class);
 
             Route::get('pagos', [PagoController::class, 'index']);
+            Route::get('pagos/citas-por-cobrar', [PagoController::class, 'citasPorCobrar']);
             Route::post('pagos', [PagoController::class, 'store']);
             Route::get('pagos/{pago}', [PagoController::class, 'show']);
             Route::patch('pagos/{pago}/estado', [PagoController::class, 'cambiarEstado']);

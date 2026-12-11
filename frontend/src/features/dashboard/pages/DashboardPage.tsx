@@ -213,6 +213,12 @@ export function DashboardPage() {
                     description="Listado y creación"
                   />
                   <QuickLink
+                    to="/app/caja"
+                    icon={<Wallet className="size-4" />}
+                    title="Caja"
+                    description="Cobros y cierre diario"
+                  />
+                  <QuickLink
                     to="/app/clientes"
                     icon={<Users className="size-4" />}
                     title="Clientes"

@@ -9,6 +9,7 @@ export interface MiCita {
   fecha_hora_fin: string
   estado: EstadoCita
   calificacion?: Record<string, unknown> | null
+  calificacion_token?: string | null
   enlace_calificacion?: string | null
 }
 

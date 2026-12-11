@@ -65,6 +65,8 @@ class CatalogoController extends Controller
         return Empleado::with(['servicios'])
             ->where('activo', true)
             ->withAvg('calificaciones', 'estrellas')
+            ->withAvg('calificaciones as calificaciones_avg_estrellas_barbero', 'estrellas_barbero')
+            ->withAvg('calificaciones as calificaciones_avg_estrellas_atencion', 'estrellas_atencion')
             ->withCount('calificaciones')
             ->orderBy('nombre')
             ->get();

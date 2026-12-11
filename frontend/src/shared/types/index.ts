@@ -52,6 +52,8 @@ export interface Empleado {
   fecha_ingreso?: string | null
   activo?: boolean
   calificacion_promedio: number | null
+  calificacion_barbero_promedio?: number | null
+  calificacion_atencion_promedio?: number | null
   total_calificaciones: number | null
   servicios?: Servicio[]
   horarios?: Horario[]

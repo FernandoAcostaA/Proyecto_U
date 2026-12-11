@@ -40,6 +40,9 @@ class DatabaseSeeder extends Seeder
         });
 
         $this->call(FotosBarberosDemoSeeder::class);
+        $this->call(CalificacionDemoSeeder::class);
+        $this->call(PagoDemoSeeder::class);
+        $this->call(CitaFuturaDemoSeeder::class);
     }
 
     /**

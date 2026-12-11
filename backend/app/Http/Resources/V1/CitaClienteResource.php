@@ -19,6 +19,7 @@ class CitaClienteResource extends JsonResource
             'fecha_hora_fin' => $this->fecha_hora_fin?->toIso8601String(),
             'estado' => $this->estado,
             'calificacion' => new CalificacionResource($this->whenLoaded('calificacion')),
+            'calificacion_token' => $this->calificacion_token,
             'enlace_calificacion' => $this->when(
                 $this->estado === Cita::ESTADO_COMPLETADA && $this->calificacion_token,
                 fn () => url('api/v1/calificaciones/publica/'.$this->calificacion_token)

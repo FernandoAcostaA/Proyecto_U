@@ -15,6 +15,8 @@ class CalificacionPublicaRequest extends FormRequest
     {
         return [
             'estrellas' => ['required', 'integer', 'between:1,5'],
+            'estrellas_barbero' => ['required', 'integer', 'between:1,5'],
+            'estrellas_atencion' => ['required', 'integer', 'between:1,5'],
             'comentario' => ['nullable', 'string', 'max:500'],
         ];
     }

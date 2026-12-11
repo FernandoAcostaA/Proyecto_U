@@ -8,6 +8,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  Star,
   X,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -27,6 +28,7 @@ import { confirmarAccion, notificarExito } from '@/shared/lib/sweetAlert'
 import type { Cita, EstadoCita } from '@/shared/types'
 import { citasApi } from '@/features/citas/api'
 import { CitaFormModal } from '@/features/citas/components/CitaFormModal'
+import { CalificacionModal } from '@/features/calificaciones/components/CalificacionModal'
 import { useAuth } from '@/features/auth/context/AuthContext'
 
 export function CitasPage() {
@@ -36,6 +38,7 @@ export function CitasPage() {
   const [search, setSearch] = useState('')
   const [estado, setEstado] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
+  const [ratingCita, setRatingCita] = useState<Cita | null>(null)
   const [actionId, setActionId] = useState<number | null>(null)
   const [actionError, setActionError] = useState('')
 
@@ -233,6 +236,7 @@ export function CitasPage() {
                           onConfirm={() => void cambiarEstado(cita, 'confirmada')}
                           onComplete={() => void completar(cita)}
                           onCancel={() => void cambiarEstado(cita, 'cancelada')}
+                          onRate={() => setRatingCita(cita)}
                         />
                       </div>
                     </td>
@@ -276,6 +280,7 @@ export function CitasPage() {
                     onConfirm={() => void cambiarEstado(cita, 'confirmada')}
                     onComplete={() => void completar(cita)}
                     onCancel={() => void cambiarEstado(cita, 'cancelada')}
+                    onRate={() => setRatingCita(cita)}
                   />
                 </div>
               </Card>
@@ -323,6 +328,14 @@ export function CitasPage() {
           void citas.reload()
         }}
       />
+
+      <CalificacionModal
+        key={ratingCita?.id ?? 'sin-cita'}
+        cita={ratingCita}
+        open={Boolean(ratingCita)}
+        onClose={() => setRatingCita(null)}
+        onSaved={() => void citas.reload()}
+      />
     </div>
   )
 }
@@ -333,16 +346,19 @@ function CitaActions({
   onConfirm,
   onComplete,
   onCancel,
+  onRate,
 }: {
   cita: Cita
   busy: boolean
   onConfirm: () => void
   onComplete: () => void
   onCancel: () => void
+  onRate: () => void
 }) {
   const canConfirm = cita.estado === 'pendiente' || cita.estado === 'pendiente_verificacion'
   const canComplete = !['completada', 'cancelada', 'no_asistio'].includes(cita.estado)
   const canCancel = !['completada', 'cancelada', 'no_asistio'].includes(cita.estado)
+  const canRate = cita.estado === 'completada' && !cita.calificacion
 
   if (busy) {
     return <Loader2 className="size-4 animate-spin text-gold" />
@@ -358,6 +374,11 @@ function CitaActions({
       {canComplete && (
         <IconAction label="Completar" tone="gold" onClick={onComplete}>
           <CheckCheck className="size-3.5" />
+        </IconAction>
+      )}
+      {canRate && (
+        <IconAction label="Calificar" tone="gold" onClick={onRate}>
+          <Star className="size-3.5" />
         </IconAction>
       )}
       {canCancel && (

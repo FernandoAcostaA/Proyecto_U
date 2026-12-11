@@ -8,9 +8,11 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  Star,
   UserCog,
   UserRound,
   Users,
+  Wallet,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -37,6 +39,8 @@ const navigation: Record<Rol, NavItem[]> = {
     { label: 'Panel', to: '/app/dashboard', icon: LayoutDashboard, end: true },
     { label: 'Agenda', to: '/app/agenda', icon: CalendarDays },
     { label: 'Citas', to: '/app/citas', icon: ClipboardList },
+    { label: 'Calificaciones', to: '/app/calificaciones', icon: Star },
+    { label: 'Caja', to: '/app/caja', icon: Wallet },
     { label: 'Clientes', to: '/app/clientes', icon: Users },
     { label: 'Empleados', to: '/app/empleados', icon: UserCog },
     { label: 'Usuarios', to: '/app/usuarios', icon: ShieldCheck },
@@ -44,6 +48,7 @@ const navigation: Record<Rol, NavItem[]> = {
   trabajador: [
     { label: 'Agenda', to: '/app/agenda', icon: CalendarDays },
     { label: 'Citas', to: '/app/citas', icon: ClipboardList },
+    { label: 'Calificaciones', to: '/app/calificaciones', icon: Star },
     { label: 'Mi perfil', to: '/app/perfil', icon: UserRound },
   ],
   cliente: [

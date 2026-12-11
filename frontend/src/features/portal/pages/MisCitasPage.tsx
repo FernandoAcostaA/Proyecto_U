@@ -7,6 +7,7 @@
   History,
   Loader2,
   Scissors,
+  Star,
   UserRound,
   X,
 } from 'lucide-react'
@@ -189,6 +190,8 @@ function CitaCard({
   const canCancel =
     ['pendiente', 'confirmada'].includes(cita.estado) &&
     new Date(cita.fecha_hora_inicio).getTime() > now
+  const canRate =
+    cita.estado === 'completada' && !cita.calificacion && Boolean(cita.calificacion_token)
 
   return (
     <Card className="overflow-hidden">
@@ -245,6 +248,14 @@ function CitaCard({
             {formatTime(cita.fecha_hora_inicio)} - {formatTime(cita.fecha_hora_fin)}
           </span>
         </div>
+
+        {canRate && (
+          <Link to={`/calificacion/${cita.calificacion_token}`} className="mt-3 block">
+            <Button variant="outline" size="sm" className="w-full" icon={<Star className="size-3.5" />}>
+              Calificar esta cita
+            </Button>
+          </Link>
+        )}
       </div>
     </Card>
   )

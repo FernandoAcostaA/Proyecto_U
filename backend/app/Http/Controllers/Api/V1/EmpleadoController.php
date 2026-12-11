@@ -18,6 +18,8 @@ class EmpleadoController extends Controller
     {
         $empleados = Empleado::with(['servicios', 'horariosDisponibilidad'])
             ->withAvg('calificaciones', 'estrellas')
+            ->withAvg('calificaciones as calificaciones_avg_estrellas_barbero', 'estrellas_barbero')
+            ->withAvg('calificaciones as calificaciones_avg_estrellas_atencion', 'estrellas_atencion')
             ->withCount('calificaciones')
             ->when($request->has('activo'), fn ($query) => $query->where('activo', $request->boolean('activo')))
             ->latest()
@@ -189,6 +191,8 @@ class EmpleadoController extends Controller
     {
         return $empleado->load(['servicios', 'horariosDisponibilidad'])
             ->loadAvg('calificaciones', 'estrellas')
+            ->loadAvg('calificaciones as calificaciones_avg_estrellas_barbero', 'estrellas_barbero')
+            ->loadAvg('calificaciones as calificaciones_avg_estrellas_atencion', 'estrellas_atencion')
             ->loadCount('calificaciones');
     }
 

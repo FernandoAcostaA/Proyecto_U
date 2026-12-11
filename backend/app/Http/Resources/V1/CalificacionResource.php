@@ -15,6 +15,8 @@ class CalificacionResource extends JsonResource
             'empleado_id' => $this->empleado_id,
             'servicio_id' => $this->servicio_id,
             'estrellas' => $this->estrellas,
+            'estrellas_barbero' => $this->estrellas_barbero,
+            'estrellas_atencion' => $this->estrellas_atencion,
             'comentario' => $this->comentario,
             'origen' => $this->origen,
             'empleado' => new EmpleadoResource($this->whenLoaded('empleado')),

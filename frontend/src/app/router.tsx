@@ -13,6 +13,9 @@ import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage'
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage'
 import { EmailVerifiedPage } from '@/features/auth/pages/EmailVerifiedPage'
 import { AgendaPage } from '@/features/agenda/pages/AgendaPage'
+import { CajaPage } from '@/features/caja/pages/CajaPage'
+import { CalificacionPublicaPage } from '@/features/calificaciones/pages/CalificacionPublicaPage'
+import { CalificacionesPage } from '@/features/calificaciones/pages/CalificacionesPage'
 import { CatalogoPage } from '@/features/catalogo/pages/CatalogoPage'
 import { ConfirmacionReservaPage } from '@/features/catalogo/pages/ConfirmacionReservaPage'
 import { CitasPage } from '@/features/citas/pages/CitasPage'
@@ -49,6 +52,7 @@ export function AppRouter() {
         <Route element={<PublicLayout />}>
           <Route index element={<CatalogoPage />} />
           <Route path="reserva/confirmada" element={<ConfirmacionReservaPage />} />
+          <Route path="calificacion/:token" element={<CalificacionPublicaPage />} />
         </Route>
 
         <Route path="/login" element={<LoginPage />} />
@@ -88,6 +92,22 @@ export function AppRouter() {
             element={
               <RequireRole roles={['admin', 'trabajador']}>
                 <CitasPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="calificaciones"
+            element={
+              <RequireRole roles={['admin', 'trabajador']}>
+                <CalificacionesPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="caja"
+            element={
+              <RequireRole roles={['admin']}>
+                <CajaPage />
               </RequireRole>
             }
           />

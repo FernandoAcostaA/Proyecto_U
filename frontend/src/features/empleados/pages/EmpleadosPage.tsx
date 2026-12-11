@@ -23,6 +23,7 @@ import { useApiData } from '@/shared/hooks/useApiData'
 import { formatPhone } from '@/shared/lib/format'
 import type { Empleado } from '@/shared/types'
 import { catalogoApi } from '@/features/catalogo/api'
+import { StarRating } from '@/features/calificaciones/components/StarRating'
 import { empleadosApi } from '@/features/empleados/api'
 import { EmpleadoFormModal } from '@/features/empleados/components/EmpleadoFormModal'
 
@@ -177,7 +178,17 @@ export function EmpleadosPage() {
                             <Camera className="size-3" />
                           </span>
                         </button>
-                        <p className="font-bold text-cream">{empleado.nombre}</p>
+                        <div>
+                          <p className="font-bold text-cream">{empleado.nombre}</p>
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <StarRating value={empleado.calificacion_promedio ?? 0} size="sm" />
+                            <span className="text-[10px] text-muted">
+                              {empleado.calificacion_promedio
+                                ? `${empleado.calificacion_promedio.toFixed(1)} (${empleado.total_calificaciones ?? 0})`
+                                : 'Sin calificaciones'}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-cream">
@@ -254,6 +265,14 @@ export function EmpleadosPage() {
                       {empleado.servicios?.length ?? 0} servicios ·{' '}
                       {empleado.comision_base != null ? `${empleado.comision_base}%` : 'Sin comisión'}
                     </p>
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      <StarRating value={empleado.calificacion_promedio ?? 0} size="sm" />
+                      <span className="text-[10px] text-muted">
+                        {empleado.calificacion_promedio
+                          ? `${empleado.calificacion_promedio.toFixed(1)} (${empleado.total_calificaciones ?? 0})`
+                          : 'Sin calificaciones'}
+                      </span>
+                    </div>
                   </div>
                   <Badge tone={empleado.activo === false ? 'danger' : 'success'}>
                     {empleado.activo === false ? 'Inactivo' : 'Activo'}

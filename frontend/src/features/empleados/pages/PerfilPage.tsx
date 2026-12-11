@@ -12,6 +12,7 @@ import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
 import { formatDate, formatPhone } from '@/shared/lib/format'
 import type { Empleado } from '@/shared/types'
+import { StarRating } from '@/features/calificaciones/components/StarRating'
 import { empleadosApi } from '@/features/empleados/api'
 
 export function PerfilPage() {
@@ -84,11 +85,20 @@ export function PerfilPage() {
                 <p className="mt-1 text-sm text-muted">
                   {formatPhone(empleado.telefono) || 'Sin WhatsApp registrado'}
                 </p>
-                <p className="mt-1 text-xs text-muted">
-                  {empleado.calificacion_promedio
-                    ? `${empleado.calificacion_promedio.toFixed(1)} ★ · ${empleado.total_calificaciones ?? 0} calificaciones`
-                    : 'Aún sin calificaciones'}
-                </p>
+                <div className="mt-1.5 flex items-center justify-center gap-2 sm:justify-start">
+                  <StarRating value={empleado.calificacion_promedio ?? 0} size="sm" />
+                  <span className="text-xs text-muted">
+                    {empleado.calificacion_promedio
+                      ? `${empleado.calificacion_promedio.toFixed(1)} · ${empleado.total_calificaciones ?? 0} calificaciones`
+                      : 'Aún sin calificaciones'}
+                  </span>
+                </div>
+                {(empleado.total_calificaciones ?? 0) > 0 && (
+                  <p className="mt-1 text-[11px] text-muted">
+                    Barbero {empleado.calificacion_barbero_promedio?.toFixed(1) ?? '—'} · Atención{' '}
+                    {empleado.calificacion_atencion_promedio?.toFixed(1) ?? '—'}
+                  </p>
+                )}
                 <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
                   <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-gold px-4 py-2 text-xs font-bold text-ink transition hover:bg-gold-soft">
                     <Camera className="size-3.5" />

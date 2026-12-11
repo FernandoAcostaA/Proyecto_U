@@ -48,7 +48,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           <span className="grid size-9 place-items-center rounded-full border border-line bg-ink">
             <Scissors className="size-4 text-gold" />
           </span>
-          <span>Blackhound Barber Studio · Lima, Perú</span>
+          <span>Blackhound Barber Studio · Santa Cruz, Bolivia</span>
         </div>
       </aside>
 

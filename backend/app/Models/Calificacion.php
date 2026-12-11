@@ -21,6 +21,8 @@ class Calificacion extends Model
         'empleado_id',
         'servicio_id',
         'estrellas',
+        'estrellas_barbero',
+        'estrellas_atencion',
         'comentario',
         'origen',
     ];
@@ -29,6 +31,8 @@ class Calificacion extends Model
     {
         return [
             'estrellas' => 'integer',
+            'estrellas_barbero' => 'integer',
+            'estrellas_atencion' => 'integer',
         ];
     }
 

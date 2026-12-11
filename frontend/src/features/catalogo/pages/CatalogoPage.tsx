@@ -22,6 +22,7 @@ import { roleHome, roleLabel } from '@/shared/lib/roles'
 import type { Empleado, Servicio } from '@/shared/types'
 import { LogoutButton } from '@/features/auth/components/LogoutButton'
 import { useAuth } from '@/features/auth/context/AuthContext'
+import { StarRating } from '@/features/calificaciones/components/StarRating'
 import { catalogoApi } from '@/features/catalogo/api'
 import { ReservaForm } from '@/features/catalogo/components/ReservaForm'
 
@@ -53,9 +54,20 @@ export function CatalogoPage() {
     scrollToBooking()
   }
 
+  const promedios = (data?.barberos ?? [])
+    .map((barbero) => barbero.calificacion_promedio)
+    .filter((valor): valor is number => typeof valor === 'number' && valor > 0)
+  const promedioGeneral = promedios.length
+    ? promedios.reduce((total, valor) => total + valor, 0) / promedios.length
+    : null
+
   return (
     <>
-      <Hero onReserve={scrollToBooking} barberCount={data?.barberos.length} />
+      <Hero
+        onReserve={scrollToBooking}
+        barberCount={data?.barberos.length}
+        promedio={promedioGeneral}
+      />
 
       <section
         id="servicios"
@@ -186,7 +198,7 @@ export function CatalogoPage() {
             <div className="mt-8 flex flex-wrap gap-4 border-t border-line/60 pt-5 text-xs text-muted">
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="size-3.5 text-gold" />
-                Av. Principal 123, Lima
+                Av. Principal 123, Santa Cruz, Bolivia
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Clock3 className="size-3.5 text-gold" />
@@ -213,8 +225,17 @@ export function CatalogoPage() {
   )
 }
 
-function Hero({ onReserve, barberCount }: { onReserve: () => void; barberCount?: number }) {
+function Hero({
+  onReserve,
+  barberCount,
+  promedio,
+}: {
+  onReserve: () => void
+  barberCount?: number
+  promedio?: number | null
+}) {
   const { user, status } = useAuth()
+  const promedioLabel = promedio ? promedio.toFixed(1) : 'Nuevo'
   const displayName =
     user?.empleado?.nombre ?? user?.cliente?.nombre ?? user?.email.split('@')[0] ?? ''
 
@@ -226,7 +247,7 @@ function Hero({ onReserve, barberCount }: { onReserve: () => void; barberCount?:
         <div>
           <p className="inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/8 px-3 py-1.5 text-[10px] font-bold tracking-[0.2em] text-gold-soft uppercase">
             <Sparkles className="size-3" />
-            Barbería de autor · Lima
+            Barbería de autor · Santa Cruz
           </p>
 
           <h1 className="mt-6 font-display text-[4.4rem] leading-[0.86] tracking-wide text-cream sm:text-[6rem] lg:text-[7rem]">
@@ -310,7 +331,7 @@ function Hero({ onReserve, barberCount }: { onReserve: () => void; barberCount?:
 
           <div className="mt-10 flex flex-wrap gap-x-8 gap-y-4 border-t border-line/60 pt-6">
             <div>
-              <p className="font-display text-3xl leading-none text-cream">4.9</p>
+              <p className="font-display text-3xl leading-none text-cream">{promedioLabel}</p>
               <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted">
                 <Star className="size-3 fill-gold text-gold" />
                 Calificación promedio
@@ -343,7 +364,7 @@ function Hero({ onReserve, barberCount }: { onReserve: () => void; barberCount?:
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 text-[10px] font-bold text-ink">
                   <Star className="size-3 fill-ink" />
-                  4.9
+                  {promedioLabel}
                 </span>
               </div>
 
@@ -503,11 +524,34 @@ function BarberCard({
         <h3 className="font-display text-2xl leading-none tracking-wide text-cream">
           {barbero.nombre}
         </h3>
-        <p className="mt-1.5 text-[11px] text-muted">
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <StarRating value={calificacion ?? 0} size="sm" />
+          <span className="text-[11px] font-bold text-cream">
+            {calificacion ? `${calificacion.toFixed(1)}/5` : 'Sin reseñas'}
+          </span>
+        </div>
+        <p className="mt-1 text-[11px] text-muted">
           {totalCalificaciones
             ? `${totalCalificaciones} reseñas de clientes`
             : 'Disponible para tu próximo corte'}
         </p>
+
+        {totalCalificaciones > 0 && (
+          <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-lg border border-line/60 bg-ink/35 px-2.5 py-2 text-[10px]">
+            <span className="text-muted">
+              Barbero{' '}
+              <strong className="text-cream">
+                {barbero.calificacion_barbero_promedio?.toFixed(1) ?? '—'}
+              </strong>
+            </span>
+            <span className="text-muted">
+              Atención{' '}
+              <strong className="text-cream">
+                {barbero.calificacion_atencion_promedio?.toFixed(1) ?? '—'}
+              </strong>
+            </span>
+          </div>
+        )}
 
         <div className="mt-3 flex flex-wrap gap-1.5">
           {servicios.slice(0, 3).map((servicio) => (
