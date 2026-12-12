@@ -1,0 +1,83 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam ArrowThickness 1
+skinparam LineThickness 1
+skinparam ActivityRoundCorner 14
+skinparam ActivityDiamondFontSize 12
+skinparam ArrowColor #000000
+skinparam ArrowFontSize 12
+skinparam ActorBorderColor #000000
+skinparam ActorBackgroundColor white
+skinparam ActorFontSize 13
+skinparam UsecaseBackgroundColor #FFFFE1
+skinparam UsecaseBorderColor #000000
+skinparam UsecaseArrowColor #000000
+skinparam UsecaseFontSize 12
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor #000000
+skinparam RectangleFontSize 13
+skinparam packageStyle rectangle
+skinparam PackageBackgroundColor #FFFFFF
+skinparam PackageBorderColor #555555
+skinparam PackageFontSize 13
+skinparam ClassBackgroundColor #FFFFE1
+skinparam ClassBorderColor #000000
+skinparam ClassBackgroundColor<<business actor>> #DCE9F7
+skinparam ClassBackgroundColor<<business worker>> #DDF2E0
+skinparam ClassBackgroundColor<<business entity>> #FFFFE1
+skinparam ClassFontSize 13
+skinparam ActivityBackgroundColor #FFFFE1
+skinparam ActivityBorderColor #000000
+skinparam ActivityArrowColor #000000
+skinparam ActivityFontSize 12
+skinparam ActivityDiamondBackgroundColor #FFFFE1
+skinparam ActivityDiamondBorderColor #000000
+skinparam SwimlaneBorderColor #555555
+skinparam SwimlaneTitleFontSize 13
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneWidth same
+skinparam SequenceParticipantBackgroundColor #FFFFE1
+skinparam SequenceParticipantBorderColor #000000
+skinparam SequenceActorBackgroundColor white
+skinparam SequenceActorBorderColor #000000
+skinparam SequenceLifeLineBorderColor #555555
+skinparam SequenceLifeLineBackgroundColor #FFFFE1
+skinparam SequenceArrowColor #000000
+skinparam SequenceGroupBackgroundColor #FFFFFF
+skinparam SequenceGroupBorderColor #555555
+skinparam SequenceMessageFontSize 12
+skinparam SequenceParticipantFontSize 13
+skinparam maxMessageSize 140
+skinparam DatabaseBackgroundColor #FFFFE1
+skinparam DatabaseBorderColor #000000
+skinparam NoteBackgroundColor #FFFFCC
+skinparam NoteBorderColor #555555
+
+|Barbero|
+start
+:Atender el servicio;
+:Marcar la cita como atendida;
+|Personal de caja|
+:Seleccionar la cita atendida;
+if (¿Medio de pago?) then (efectivo)
+  :Registrar el monto cobrado;
+else (QR)
+  |Sistema|
+  :Generar QR con referencia,\nmonto y vencimiento;
+  |Cliente|
+  :Pagar desde su\naplicación bancaria;
+  |Sistema|
+  :Confirmar el pago\n(referencia y monto);
+endif
+|Sistema|
+:Registrar el pago de la cita;
+:Calcular la comisión\n(85 % barbero, 15 % barbería);
+|Personal de caja|
+:Entregar el comprobante;
+stop
+
+@enduml

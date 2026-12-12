@@ -1,0 +1,86 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam ArrowThickness 1
+skinparam LineThickness 1
+skinparam ActivityRoundCorner 14
+skinparam ActivityDiamondFontSize 12
+skinparam ArrowColor #000000
+skinparam ArrowFontSize 12
+skinparam ActorBorderColor #000000
+skinparam ActorBackgroundColor white
+skinparam ActorFontSize 13
+skinparam UsecaseBackgroundColor #FFFFE1
+skinparam UsecaseBorderColor #000000
+skinparam UsecaseArrowColor #000000
+skinparam UsecaseFontSize 12
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor #000000
+skinparam RectangleFontSize 13
+skinparam packageStyle rectangle
+skinparam PackageBackgroundColor #FFFFFF
+skinparam PackageBorderColor #555555
+skinparam PackageFontSize 13
+skinparam ClassBackgroundColor #FFFFE1
+skinparam ClassBorderColor #000000
+skinparam ClassBackgroundColor<<business actor>> #DCE9F7
+skinparam ClassBackgroundColor<<business worker>> #DDF2E0
+skinparam ClassBackgroundColor<<business entity>> #FFFFE1
+skinparam ClassFontSize 13
+skinparam ActivityBackgroundColor #FFFFE1
+skinparam ActivityBorderColor #000000
+skinparam ActivityArrowColor #000000
+skinparam ActivityFontSize 12
+skinparam ActivityDiamondBackgroundColor #FFFFE1
+skinparam ActivityDiamondBorderColor #000000
+skinparam SwimlaneBorderColor #555555
+skinparam SwimlaneTitleFontSize 13
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneWidth same
+skinparam SequenceParticipantBackgroundColor #FFFFE1
+skinparam SequenceParticipantBorderColor #000000
+skinparam SequenceActorBackgroundColor white
+skinparam SequenceActorBorderColor #000000
+skinparam SequenceLifeLineBorderColor #555555
+skinparam SequenceLifeLineBackgroundColor #FFFFE1
+skinparam SequenceArrowColor #000000
+skinparam SequenceGroupBackgroundColor #FFFFFF
+skinparam SequenceGroupBorderColor #555555
+skinparam SequenceMessageFontSize 12
+skinparam SequenceParticipantFontSize 13
+skinparam maxMessageSize 140
+skinparam DatabaseBackgroundColor #FFFFE1
+skinparam DatabaseBorderColor #000000
+skinparam NoteBackgroundColor #FFFFCC
+skinparam NoteBorderColor #555555
+
+left to right direction
+actor "Cliente" as cli
+actor "Personal administrativo\ny de caja" as adm
+actor "Barbero" as barb
+actor "Propietario" as prop
+rectangle "Barbería Blackhound (negocio)" {
+  usecase "CUN01\nGestionar la reserva de citas" as u1 <<business use case>>
+  usecase "CUN02\nAtender el servicio y\nregistrar el cobro" as u2 <<business use case>>
+  usecase "CUN03\nLiquidar comisiones y\ncerrar la caja del día" as u3 <<business use case>>
+  usecase "CUN04\nGestionar confirmaciones\ny recordatorios" as u4 <<business use case>>
+  usecase "CUN05\nGestionar catálogo, horarios\ny valoraciones" as u5 <<business use case>>
+  usecase "CUN06\nConsultar reportes y decidir" as u6 <<business use case>>
+}
+cli -- u1
+cli -- u2
+cli -- u4
+cli -- u5
+adm -- u1
+adm -- u2
+adm -- u3
+adm -- u4
+barb -- u2
+prop -- u3
+prop -- u5
+prop -- u6
+
+@enduml
