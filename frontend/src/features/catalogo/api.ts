@@ -15,6 +15,7 @@ export interface ReservaPayload {
 
 export interface ReservaResponse {
   message: string
+  aviso_cancelacion?: string
   data: Cita
 }
 

@@ -20,6 +20,7 @@ class ServicioPublicoResource extends JsonResource
             'imagen_url' => $this->imagen ? Storage::disk('public')->url($this->imagen) : null,
             'calificacion_promedio' => $this->calificacionPromedio(),
             'total_calificaciones' => $this->totalCalificaciones(),
+            'promociones' => PromocionResource::collection($this->whenLoaded('promociones')),
         ];
     }
 

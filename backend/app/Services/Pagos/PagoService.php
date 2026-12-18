@@ -4,6 +4,7 @@ namespace App\Services\Pagos;
 
 use App\Models\Cita;
 use App\Models\Pago;
+use App\Services\Promociones\PromocionService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -14,6 +15,8 @@ use Illuminate\Validation\ValidationException;
  */
 class PagoService
 {
+    public function __construct(protected PromocionService $promociones) {}
+
     /**
      * Genera el pago automatico al completar la cita.
      */
@@ -21,7 +24,7 @@ class PagoService
     {
         return Pago::create([
             'cita_id' => $cita->id,
-            'monto' => $cita->servicio->precio,
+            'monto' => $this->promociones->precioFinal($cita->servicio, $cita->fecha_hora_inicio),
             'metodo' => $metodo,
             'estado' => Pago::ESTADO_PAGADO,
             'pagado_en' => now(),
@@ -49,7 +52,7 @@ class PagoService
 
         return Pago::create([
             'cita_id' => $cita->id,
-            'monto' => $data['monto'] ?? $cita->servicio->precio,
+            'monto' => $data['monto'] ?? $this->promociones->precioFinal($cita->servicio, $cita->fecha_hora_inicio),
             'metodo' => $data['metodo'],
             'estado' => Pago::ESTADO_PAGADO,
             'pagado_en' => now(),

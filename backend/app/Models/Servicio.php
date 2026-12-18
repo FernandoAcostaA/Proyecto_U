@@ -43,4 +43,9 @@ class Servicio extends Model
     {
         return $this->hasMany(Calificacion::class);
     }
+
+    public function promociones(): HasMany
+    {
+        return $this->hasMany(Promocion::class);
+    }
 }

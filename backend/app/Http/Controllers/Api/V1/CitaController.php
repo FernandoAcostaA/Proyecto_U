@@ -102,7 +102,10 @@ class CitaController extends Controller
 
         $cita = $this->service->crear($data);
 
-        return (new CitaResource($cita))->response()->setStatusCode(201);
+        return response()->json([
+            'data' => new CitaResource($cita),
+            'aviso_cancelacion' => $this->avisoCancelacion(),
+        ], 201);
     }
 
     public function show(Request $request, Cita $cita): JsonResponse

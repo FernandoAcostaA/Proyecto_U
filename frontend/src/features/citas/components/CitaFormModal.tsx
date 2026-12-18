@@ -15,6 +15,8 @@ import {
   formatPhone,
   nextOpenDayISO,
 } from '@/shared/lib/format'
+import { AVISO_CANCELACION } from '@/shared/lib/politicas'
+import { confirmarAccion } from '@/shared/lib/sweetAlert'
 import type { Cita, Disponibilidad } from '@/shared/types'
 import { catalogoApi } from '@/features/catalogo/api'
 import { citasApi } from '@/features/citas/api'
@@ -82,6 +84,16 @@ export function CitaFormModal({
       setError('Completa cliente, servicio, barbero y horario.')
       return
     }
+
+    const avisoConfirmado = await confirmarAccion({
+      title: 'Política de cancelación',
+      text: AVISO_CANCELACION,
+      icon: 'info',
+      confirmButtonText: 'Sí, crear cita',
+      cancelButtonText: 'Volver',
+    })
+
+    if (!avisoConfirmado) return
 
     setSaving(true)
 

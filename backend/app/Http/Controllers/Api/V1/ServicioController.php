@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreServicioRequest;
 use App\Http\Resources\V1\ServicioResource;
+use App\Models\Configuracion;
 use App\Models\Servicio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,13 +13,13 @@ use Illuminate\Support\Facades\Storage;
 
 class ServicioController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $servicios = Servicio::with('empleados')
             ->withAvg('calificaciones', 'estrellas')
             ->withCount('calificaciones')
             ->latest()
-            ->paginate();
+            ->paginate(min(100, max(1, $request->integer('per_page', 15))));
 
         return ServicioResource::collection($servicios)->response();
     }
@@ -27,13 +28,17 @@ class ServicioController extends Controller
     {
         $data = $request->safe()->except(['empleados', 'imagen']);
 
+        if (! isset($data['porcentaje_comision']) || $data['porcentaje_comision'] === null) {
+            $data['porcentaje_comision'] = $this->comisionGlobal();
+        }
+
         if ($request->hasFile('imagen')) {
             $data['imagen'] = $request->file('imagen')->store('servicios', 'public');
         }
 
         $servicio = Servicio::create($data);
 
-        if ($request->filled('empleados')) {
+        if ($request->has('empleados')) {
             $servicio->empleados()->sync($request->input('empleados'));
         }
 
@@ -59,7 +64,7 @@ class ServicioController extends Controller
 
         $servicio->update($data);
 
-        if ($request->filled('empleados')) {
+        if ($request->has('empleados')) {
             $servicio->empleados()->sync($request->input('empleados'));
         }
 
@@ -83,13 +88,21 @@ class ServicioController extends Controller
     public function syncEmpleados(Request $request, Servicio $servicio): JsonResponse
     {
         $request->validate([
-            'empleados' => ['required', 'array'],
+            'empleados' => ['present', 'array'],
             'empleados.*' => ['integer', 'exists:empleados,id'],
         ]);
 
         $servicio->empleados()->sync($request->input('empleados'));
 
         return (new ServicioResource($this->cargar($servicio)))->response();
+    }
+
+    protected function comisionGlobal(): float
+    {
+        return (float) Configuracion::obtener(
+            AjusteController::CLAVE_COMISION_BARBERO,
+            (string) config('blackhound.comision_barbero_porcentaje', 85),
+        );
     }
 
     protected function cargar(Servicio $servicio): Servicio

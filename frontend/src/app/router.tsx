@@ -23,8 +23,10 @@ import { ClientesPage } from '@/features/clientes/pages/ClientesPage'
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { EmpleadosPage } from '@/features/empleados/pages/EmpleadosPage'
 import { PerfilPage } from '@/features/empleados/pages/PerfilPage'
+import { PromocionesPage } from '@/features/promociones/pages/PromocionesPage'
 import { MisCitasPage } from '@/features/portal/pages/MisCitasPage'
 import { NuevaReservaPage } from '@/features/portal/pages/NuevaReservaPage'
+import { ServiciosPage } from '@/features/servicios/pages/ServiciosPage'
 import { UsuariosPage } from '@/features/usuarios/pages/UsuariosPage'
 import { NotFoundPage } from '@/app/NotFoundPage'
 
@@ -124,6 +126,22 @@ export function AppRouter() {
             element={
               <RequireRole roles={['admin']}>
                 <EmpleadosPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="servicios"
+            element={
+              <RequireRole roles={['admin']}>
+                <ServiciosPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="promociones"
+            element={
+              <RequireRole roles={['admin']}>
+                <PromocionesPage />
               </RequireRole>
             }
           />

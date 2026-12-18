@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\AjusteController;
 use App\Http\Controllers\Api\V1\AvisoController;
 use App\Http\Controllers\Api\V1\CalificacionController;
 use App\Http\Controllers\Api\V1\CatalogoController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Api\V1\NotificacionController;
 use App\Http\Controllers\Api\V1\PagoController;
 use App\Http\Controllers\Api\V1\PublicCitaController;
 use App\Http\Controllers\Api\V1\PublicNotificacionController;
+use App\Http\Controllers\Api\V1\PromocionController;
 use App\Http\Controllers\Api\V1\QrCobroController;
 use App\Http\Controllers\Api\V1\ReporteController;
 use App\Http\Controllers\Api\V1\RolController;
@@ -163,6 +165,11 @@ Route::prefix('v1')->group(function () {
 
             Route::apiResource('servicios', ServicioController::class)->except(['index', 'show']);
             Route::post('servicios/{servicio}/empleados', [ServicioController::class, 'syncEmpleados']);
+
+            Route::apiResource('promociones', PromocionController::class)->except(['show']);
+
+            Route::get('ajustes', [AjusteController::class, 'index']);
+            Route::put('ajustes', [AjusteController::class, 'update']);
 
             Route::apiResource('tipos-corte', TipoCorteController::class)
                 ->except(['index', 'show'])

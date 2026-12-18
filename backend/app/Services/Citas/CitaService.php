@@ -5,12 +5,14 @@ namespace App\Services\Citas;
 use App\Models\Cita;
 use App\Models\Cliente;
 use App\Models\Comision;
+use App\Models\Configuracion;
 use App\Models\Empleado;
 use App\Models\Servicio;
 use App\Models\TipoCorte;
 use App\Services\Notificaciones\AvisoService;
 use App\Services\Notificaciones\NotificacionService;
 use App\Services\Pagos\PagoService;
+use App\Services\Promociones\PromocionService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,6 +29,7 @@ class CitaService
         protected NotificacionService $notificaciones,
         protected PagoService $pagos,
         protected AvisoService $avisos,
+        protected PromocionService $promociones,
     ) {}
 
     /**
@@ -173,13 +176,18 @@ class CitaService
         $porcentajeBarbero = (float) $servicio->porcentaje_comision;
 
         if ($porcentajeBarbero <= 0) {
-            $porcentajeBarbero = (float) config('blackhound.comision_barbero_porcentaje', 85);
+            $porcentajeBarbero = (float) Configuracion::obtener(
+                'comision_barbero_porcentaje',
+                (string) config('blackhound.comision_barbero_porcentaje', 85),
+            );
         }
+
+        $precio = $this->promociones->precioFinal($servicio, $cita->fecha_hora_inicio);
 
         $porcentajeBarbero = min(100, max(0, $porcentajeBarbero));
         $porcentajeBarberia = round(100 - $porcentajeBarbero, 2);
-        $montoBarbero = round($servicio->precio * ($porcentajeBarbero / 100), 2);
-        $montoBarberia = round((float) $servicio->precio - $montoBarbero, 2);
+        $montoBarbero = round($precio * ($porcentajeBarbero / 100), 2);
+        $montoBarberia = round($precio - $montoBarbero, 2);
 
         Comision::create([
             'cita_id' => $cita->id,

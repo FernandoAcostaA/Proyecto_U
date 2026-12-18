@@ -20,7 +20,10 @@ import {
   nextOpenDayISO,
   normalizePhone,
 } from '@/shared/lib/format'
-import type { Catalogo, Disponibilidad, Empleado } from '@/shared/types'
+import { AVISO_CANCELACION } from '@/shared/lib/politicas'
+import { precioConPromocion, promocionVigente } from '@/shared/lib/promociones'
+import { confirmarAccion } from '@/shared/lib/sweetAlert'
+import type { Catalogo, Disponibilidad, Empleado, Servicio } from '@/shared/types'
 import { useAuth } from '@/features/auth/context/AuthContext'
 import { catalogoApi, type ReservaResponse } from '@/features/catalogo/api'
 import { portalApi } from '@/features/portal/api'
@@ -218,6 +221,18 @@ export function ReservaForm({
     ? (barberoAviso.servicios ?? []).filter((item) => item.id !== avisoServicio?.servicioId)
     : []
   const servicio = serviciosDisponibles.find((item) => item.id === servicioId)
+  const promoServicio = servicio ? promocionVigente(servicio.promociones, fecha, servicio.id) : null
+  const precioOferta = servicio ? precioConPromocion(servicio.precio, promoServicio) : null
+
+  const precioLabel = (item: Servicio) => {
+    const promo = promocionVigente(item.promociones, fecha, item.id)
+    const oferta = precioConPromocion(item.precio, promo)
+
+    return oferta != null
+      ? `${formatCurrency(oferta)} (antes ${formatCurrency(item.precio)})`
+      : formatCurrency(item.precio)
+  }
+
   const empleadoSeleccionado =
     disponibilidad?.empleados_disponibles.find((item) => item.empleado.id === empleadoId)
       ?.empleado ?? catalogo.barberos.find((item) => item.id === empleadoId)
@@ -338,6 +353,16 @@ export function ReservaForm({
       }
     }
 
+    const avisoConfirmado = await confirmarAccion({
+      title: 'Política de cancelación',
+      text: AVISO_CANCELACION,
+      icon: 'info',
+      confirmButtonText: 'Sí, confirmar reserva',
+      cancelButtonText: 'Volver',
+    })
+
+    if (!avisoConfirmado) return
+
     setSaving(true)
 
     try {
@@ -368,6 +393,8 @@ export function ReservaForm({
   }
 
   if (success) {
+    const avisoCancelacion = success.aviso_cancelacion ?? AVISO_CANCELACION
+
     return (
       <Card className="mx-auto max-w-2xl overflow-hidden border-success/25">
         <div className="border-b border-line/70 bg-success/8 p-6 text-center sm:p-8">
@@ -421,6 +448,13 @@ export function ReservaForm({
               </p>
             </div>
           )}
+
+          <div className="rounded-xl border border-gold/25 bg-gold/5 p-4">
+            <p className="text-[11px] font-bold tracking-[0.18em] text-gold uppercase">
+              Política de cancelación
+            </p>
+            <p className="mt-2 text-xs text-muted">{avisoCancelacion}</p>
+          </div>
 
           {cliente && (
             <Button className="w-full" onClick={() => navigate('/app/mis-citas')}>
@@ -520,7 +554,7 @@ export function ReservaForm({
                 <option value="">Selecciona un servicio</option>
                 {serviciosDisponibles.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.nombre} · {formatCurrency(item.precio)} · {item.duracion_min} min
+                    {item.nombre} · {precioLabel(item)} · {formatDuration(item.duracion_min)}
                   </option>
                 ))}
                 {empleadoId && serviciosDisponibles.length === 0 && (
@@ -564,7 +598,19 @@ export function ReservaForm({
               {formatDuration(servicio.duracion_min)}
             </span>
             <span className="text-line">|</span>
-            <span className="font-semibold text-gold-soft">{formatCurrency(servicio.precio)}</span>
+            <span className="inline-flex items-center gap-1.5 font-semibold text-gold-soft">
+              {precioOferta != null ? (
+                <>
+                  <s className="font-normal text-muted/70">{formatCurrency(servicio.precio)}</s>
+                  {formatCurrency(precioOferta)}
+                  <span className="rounded-full border border-gold/40 bg-gold/10 px-1.5 py-0.5 text-[10px] font-bold text-gold">
+                    -{promoServicio?.porcentaje_descuento}%
+                  </span>
+                </>
+              ) : (
+                formatCurrency(servicio.precio)
+              )}
+            </span>
           </div>
         )}
 
@@ -720,7 +766,16 @@ export function ReservaForm({
               <span className="text-line">|</span>
               <span>{hora ? `${formatDate(fecha)} · ${hora}` : 'Selecciona un horario'}</span>
               <span className="text-line">|</span>
-              <span className="font-semibold text-gold-soft">{formatCurrency(servicio.precio)}</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-gold-soft">
+                {precioOferta != null ? (
+                  <>
+                    <s className="font-normal text-muted/70">{formatCurrency(servicio.precio)}</s>
+                    {formatCurrency(precioOferta)}
+                  </>
+                ) : (
+                  formatCurrency(servicio.precio)
+                )}
+              </span>
             </div>
           </div>
         )}

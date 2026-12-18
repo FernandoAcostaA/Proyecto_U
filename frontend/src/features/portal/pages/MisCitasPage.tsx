@@ -24,6 +24,7 @@ import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
 import { estadoCitaInfo } from '@/shared/lib/citaStatus'
 import { formatCurrency, formatDate, formatTime } from '@/shared/lib/format'
+import { AVISO_CANCELACION } from '@/shared/lib/politicas'
 import { confirmarAccion, notificarExito } from '@/shared/lib/sweetAlert'
 import { portalApi } from '@/features/portal/api'
 import type { MiCita } from '@/features/portal/types'
@@ -46,7 +47,7 @@ export function MisCitasPage() {
   const cancelar = async (cita: MiCita) => {
     const confirmado = await confirmarAccion({
       title: '¿Cancelar esta cita?',
-      text: 'Tu cita se marcará como cancelada. Esta acción no se puede deshacer.',
+      text: 'Tu cita se marcará como cancelada. Ten en cuenta que solo se puede cancelar con al menos 2 horas de anticipación. Esta acción no se puede deshacer.',
       confirmButtonText: 'Sí, cancelar cita',
       cancelButtonText: 'Volver',
     })
@@ -86,6 +87,8 @@ export function MisCitasPage() {
           {error || citas.error}
         </Alert>
       )}
+
+      {upcoming.length > 0 && <Alert tone="info">{AVISO_CANCELACION}</Alert>}
 
       {citas.loading ? (
         <Spinner />

@@ -17,7 +17,8 @@ import { Button } from '@/shared/components/Button'
 import { Card } from '@/shared/components/Card'
 import { Spinner } from '@/shared/components/Spinner'
 import { useApiData } from '@/shared/hooks/useApiData'
-import { formatCurrency, formatDuration, getInitials } from '@/shared/lib/format'
+import { formatCurrency, formatDuration, getInitials, todayISO } from '@/shared/lib/format'
+import { precioConPromocion, promocionVigente } from '@/shared/lib/promociones'
 import { roleHome, roleLabel } from '@/shared/lib/roles'
 import type { Empleado, Servicio } from '@/shared/types'
 import { LogoutButton } from '@/features/auth/components/LogoutButton'
@@ -416,19 +417,40 @@ function ServiceCard({
   gradient: string
   onReserve: () => void
 }) {
+  const promocion = promocionVigente(servicio.promociones, todayISO(), servicio.id)
+  const precioOferta = precioConPromocion(servicio.precio, promocion)
+
   return (
     <Card hover className="group flex flex-col overflow-hidden">
       <div className={`relative h-36 overflow-hidden bg-gradient-to-br ${gradient} p-4`}>
         <div className="absolute inset-0 bg-grid opacity-30" />
         <div className="absolute -right-6 -bottom-6 size-28 rounded-full border border-gold/15" />
         <div className="relative flex h-full flex-col justify-between">
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-2">
             <span className="grid size-10 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold">
               <Scissors className="size-4.5" />
             </span>
-            <span className="rounded-full border border-line/80 bg-ink/60 px-2.5 py-1 text-xs font-bold text-cream">
-              {formatCurrency(servicio.precio)}
-            </span>
+            <div className="flex flex-col items-end gap-1">
+              {precioOferta != null && (
+                <span className="rounded-full border border-gold bg-gold px-2 py-0.5 text-[10px] font-bold text-ink uppercase">
+                  -{promocion?.porcentaje_descuento}%
+                </span>
+              )}
+              <span
+                className={`rounded-full border px-2.5 py-1 text-xs font-bold ${
+                  precioOferta != null
+                    ? 'border-line/80 bg-ink/60 text-muted line-through'
+                    : 'border-line/80 bg-ink/60 text-cream'
+                }`}
+              >
+                {formatCurrency(servicio.precio)}
+              </span>
+              {precioOferta != null && (
+                <span className="rounded-full border border-gold/50 bg-gold/15 px-2.5 py-1 text-xs font-bold text-gold-soft">
+                  {formatCurrency(precioOferta)}
+                </span>
+              )}
+            </div>
           </div>
           <p className="text-[10px] font-bold tracking-[0.18em] text-muted uppercase">
             {formatDuration(servicio.duracion_min)}

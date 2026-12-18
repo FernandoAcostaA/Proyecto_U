@@ -23,6 +23,7 @@ class PublicCitaController extends Controller
 
         return response()->json([
             'message' => 'Reserva creada. Confirma tu correo o WhatsApp para completarla.',
+            'aviso_cancelacion' => $this->avisoCancelacion(),
             'data' => new CitaPublicaResource($result['cita']),
         ], 201);
     }

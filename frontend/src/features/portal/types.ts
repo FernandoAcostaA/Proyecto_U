@@ -23,5 +23,6 @@ export interface CrearMiCitaPayload {
 
 export interface CrearMiCitaResponse {
   message: string
+  aviso_cancelacion?: string
   data: MiCita
 }

@@ -54,7 +54,13 @@ class CatalogoController extends Controller
 
     protected function serviciosConPromedio(): Collection
     {
-        return Servicio::withAvg('calificaciones', 'estrellas')
+        return Servicio::with([
+            'promociones' => fn ($query) => $query
+                ->where('activo', true)
+                ->where('fecha_fin', '>=', now()->toDateString())
+                ->orderBy('fecha_inicio'),
+        ])
+            ->withAvg('calificaciones', 'estrellas')
             ->withCount('calificaciones')
             ->orderBy('nombre')
             ->get();

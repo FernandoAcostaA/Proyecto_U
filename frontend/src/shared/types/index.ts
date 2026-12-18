@@ -72,6 +72,19 @@ export interface Servicio {
   calificacion_promedio: number | null
   total_calificaciones: number | null
   empleados?: Empleado[]
+  promociones?: Promocion[]
+  created_at?: string | null
+}
+
+export interface Promocion {
+  id: number
+  nombre: string
+  servicio_id?: number | null
+  servicio?: Servicio | null
+  fecha_inicio: string
+  fecha_fin: string
+  porcentaje_descuento: number | string
+  activo: boolean
   created_at?: string | null
 }
 

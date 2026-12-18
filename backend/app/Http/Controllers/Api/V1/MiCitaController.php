@@ -64,6 +64,7 @@ class MiCitaController extends Controller
 
         return response()->json([
             'message' => 'Reserva confirmada.',
+            'aviso_cancelacion' => $this->avisoCancelacion(),
             'data' => new CitaClienteResource($cita),
         ], 201);
     }
